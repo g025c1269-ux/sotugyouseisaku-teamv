@@ -8,6 +8,7 @@ import copy
 import pygame
 
 import config
+import display_manager
 import save_load
 from explanation_settings import ExplanationSettings
 from title_screen import SIZE, _font
@@ -74,7 +75,7 @@ class SettingsScreen:
     BUTTONS = [("back", "戻る"), ("load", "ロード"), ("start", "開始")]
 
     def __init__(self, message=None):
-        self.screen = pygame.display.set_mode(SIZE)
+        self.screen = display_manager.get_surface(SIZE)
         pygame.display.set_caption("ECOSYSTEM — 観察モードの設定")
         self.fonts = {size: _font(size) for size in (14, 18, 22, 28)}
         self.s = default_settings()
@@ -82,7 +83,7 @@ class SettingsScreen:
         self.message = message
         self.focus_id = ("row", "neuro")   # 今フォーカスしている項目 ("row"/"button", キー)
         self.editing = None             # 数値入力中の文字列 (入力中でなければNone)
-        self.mouse = pygame.mouse.get_pos()
+        self.mouse = display_manager.get_mouse_pos()
         self.keyboard = False
         self.can_load = save_load.save_exists()
         self._layout()
@@ -365,17 +366,21 @@ class SettingsScreen:
 
 def show_settings_screen(message=None):
     """設定画面を出し、("start", 設定) / ("load", {"explanation_mode": ...}) / ("back", None) / ("quit", None) を返す。"""
-    pygame.init()
+    if not pygame.get_init():
+        pygame.init()
     try:
         screen = SettingsScreen(message)
         clock = pygame.time.Clock()
         while True:
-            for event in pygame.event.get():
+            for event in display_manager.poll_events():
                 result = screen.handle_event(event)
                 if result:
                     return result
             screen.draw()
+            display_manager.present(flip=False)
             pygame.display.flip()
             clock.tick(60)
     finally:
-        pygame.quit()
+        if not display_manager.is_shared_session():
+            display_manager.reset_window_state()
+            pygame.quit()

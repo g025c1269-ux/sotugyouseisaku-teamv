@@ -127,7 +127,8 @@ class AINavigatorView:
     @staticmethod
     def _button(screen, font, rect, label, active=False, enabled=True):
         import pygame
-        hover = enabled and rect.collidepoint(pygame.mouse.get_pos())
+        import display_manager
+        hover = enabled and rect.collidepoint(display_manager.get_mouse_pos())
         color = ((65, 103, 66) if hover else (44, 81, 54)) if enabled else (27, 45, 35)
         pygame.draw.rect(screen, color, rect, border_radius=6)
         if active:

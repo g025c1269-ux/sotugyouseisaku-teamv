@@ -6,6 +6,7 @@ show_result_screen(result) : result は main._stage_outcome の辞書。
 """
 import pygame
 
+import display_manager
 from title_screen import SIZE, _font
 from theme import color as C
 from season_effects import season_label
@@ -57,14 +58,14 @@ def _draw(screen, fonts, result, focus, mouse, keyboard, rects):
 
 
 def show_result_screen(result):
-    screen = pygame.display.set_mode(SIZE)      # 遊んでいる画面とは大きさが違うので、メニューの大きさに戻す
+    screen = display_manager.get_surface(SIZE)  # 遊んでいる画面とは論理サイズが違うので、メニューのサイズに戻す
     pygame.display.set_caption("ECOSYSTEM — 生態系シミュレーションゲーム")
     fonts = {size: _font(size) for size in (14, 22, 28, 64)}
     rects = _button_rects()
     clock = pygame.time.Clock()
-    focus, keyboard, mouse = 0, False, pygame.mouse.get_pos()
+    focus, keyboard, mouse = 0, False, display_manager.get_mouse_pos()
     while True:
-        for event in pygame.event.get():
+        for event in display_manager.poll_events():
             if event.type == pygame.QUIT:
                 return "quit"
             if event.type == pygame.MOUSEMOTION:
@@ -84,5 +85,6 @@ def show_result_screen(result):
                 elif event.key == pygame.K_ESCAPE:
                     return "back"
         _draw(screen, fonts, result, focus, mouse, keyboard, rects)
+        display_manager.present(flip=False)
         pygame.display.flip()
         clock.tick(60)

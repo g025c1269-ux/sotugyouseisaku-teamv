@@ -14,6 +14,7 @@ from pathlib import Path
 
 import pygame
 
+import display_manager
 from title_screen import SIZE, _font
 from theme import color as C
 from help_screen import wrap_text
@@ -59,7 +60,7 @@ def play_stage(stage):
             stage_setup.restore()                # 「もう一度」: 設定を戻してから、世界を作り直す
     finally:
         stage_setup.restore()
-        pygame.display.set_mode(SIZE)            # 遊ぶ画面は大きさが違うので、ステージ選択の大きさに戻す
+        display_manager.get_surface(SIZE)        # 遊ぶ画面は論理サイズが違うので、ステージ選択のサイズに戻す
         pygame.display.set_caption("ECOSYSTEM — 生態系シミュレーションゲーム")
 
 
@@ -78,14 +79,14 @@ def load_stages(path=DATA_PATH):
 
 class StageSelect:
     def __init__(self):
-        self.screen = pygame.display.get_surface() or pygame.display.set_mode(SIZE)
+        self.screen = display_manager.get_surface(SIZE)
         self.fonts = {size: _font(size) for size in (14, 16, 18, 22, 28, 64)}
         self.stages = load_stages(DATA_PATH)
         self.index = 0                       # 選択中(中央)のステージ
         self._from = 0.0                     # スライドの出発位置
         self._slide_start = None             # スライドを始めた時刻ms (Noneなら止まっている)
         self.focus = "stages"                # "stages"(カルーセル) / "back"(戻るボタン)
-        self.mouse = pygame.mouse.get_pos()
+        self.mouse = display_manager.get_mouse_pos()
         self.keyboard = False
         self.notice = None                   # (メッセージ, 表示を終える時刻ms)
         self.help_center, self.help_radius = (948, 52), 22
@@ -150,8 +151,8 @@ class StageSelect:
         if stage.get("playable"):                # 遊べるステージ: 終わったらこの画面に戻る
             if play_stage(stage) == "quit":
                 return "quit"
-            self.screen = pygame.display.get_surface()
-            self.mouse = pygame.mouse.get_pos()
+            self.screen = display_manager.get_surface(SIZE)
+            self.mouse = display_manager.get_mouse_pos()
             return None
         handler = STAGE_HANDLERS.get(stage["id"])
         if handler is not None:
@@ -335,16 +336,18 @@ def show_stage_select():
     screen = StageSelect()
     clock = pygame.time.Clock()
     while True:
-        for event in pygame.event.get():
+        for event in display_manager.poll_events():
             result = screen.handle_event(event)
             if result == "help":                         # 「？」→ ゲームモードのあそびかた → 戻ったらこの画面のまま
                 from help_screen import show_help_screen
                 if show_help_screen(GAME_HELP_PATH, "ゲームモードのあそびかた") == "quit":
                     return "quit"
-                screen.mouse = pygame.mouse.get_pos()
+                screen.screen = display_manager.get_surface(SIZE)
+                screen.mouse = display_manager.get_mouse_pos()
                 break
             if result:
                 return result
         screen.draw()
+        display_manager.present(flip=False)
         pygame.display.flip()
         clock.tick(60)

@@ -7,6 +7,7 @@ from pathlib import Path
 
 import pygame
 
+import display_manager
 from title_screen import SIZE, _font
 from theme import color as C
 from skill_art import draw_skill_art
@@ -75,12 +76,12 @@ def wrap_text(text, font, width):
 class HelpScreen:
     def __init__(self, path=DATA_PATH, heading="解説"):
         self.heading = heading
-        self.screen = pygame.display.get_surface() or pygame.display.set_mode(SIZE)
+        self.screen = display_manager.get_surface(SIZE)
         self.fonts = {size: _font(size) for size in (14,) + BODY_SIZES + (28, 56)}
         self.items = load_items(path)
         self.selected = 0                 # 最初は先頭の項目を選んだ状態
         self.scroll = 0
-        self.mouse = pygame.mouse.get_pos()
+        self.mouse = display_manager.get_mouse_pos()
         self.keyboard = False
         self.item_rects = [pygame.Rect(40, 104 + i * 52, 280, 46) for i in range(len(self.items))]
         self.back_rect = pygame.Rect(40, 500, 280, 48)
@@ -305,10 +306,11 @@ def show_help_screen(path=DATA_PATH, heading="解説"):
     screen = HelpScreen(path, heading)
     clock = pygame.time.Clock()
     while True:
-        for event in pygame.event.get():
+        for event in display_manager.poll_events():
             result = screen.handle_event(event)
             if result:
                 return result
         screen.draw()
+        display_manager.present(flip=False)
         pygame.display.flip()
         clock.tick(60)

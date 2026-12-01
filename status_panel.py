@@ -3,6 +3,7 @@ from pathlib import Path
 
 import pygame
 
+import display_manager
 from status_explainer import StatusExplainer
 
 
@@ -43,7 +44,7 @@ class StatusPanel:
             return True
         if not self.open:
             return False
-        if event.type == pygame.MOUSEWHEEL and self.rect.collidepoint(pygame.mouse.get_pos()):
+        if event.type == pygame.MOUSEWHEEL and self.rect.collidepoint(display_manager.get_mouse_pos()):
             self.scroll = max(0, min(self.max_scroll, self.scroll - event.y * 60))
             return True
         if event.type in (pygame.MOUSEBUTTONDOWN, pygame.MOUSEBUTTONUP, pygame.MOUSEMOTION):

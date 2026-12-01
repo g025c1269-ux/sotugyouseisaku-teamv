@@ -11,6 +11,7 @@ import numpy as np
 import pygame
 
 import config
+import display_manager
 from theme import color as C
 from help_screen import wrap_text
 from season_effects import season_label, season_of
@@ -179,7 +180,7 @@ class GamePanel:
         fill.width = int(bar.width * game.mp / game.mp_max)
         pygame.draw.rect(screen, C("mp_bar"), fill, border_radius=4)
         # 3. スキルカード: 上にイラスト、名前、MPコストとキー。使えない(MP不足)カードは暗くして「あとMP N」を出す
-        mouse = pygame.mouse.get_pos()
+        mouse = display_manager.get_mouse_pos()
         for s in self.skills:
             r = self.card_rects[s["id"]]
             usable = game.can_use(s)

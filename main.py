@@ -6,7 +6,11 @@
 # =============================================
 
 import copy
+import os
 import random
+
+import display_manager
+display_manager.enable_dpi_awareness()  # GUI / pygame 初期化より前に Windows の高DPI対応を有効化
 
 import numpy as np
 import matplotlib.pyplot as plt
@@ -15,7 +19,6 @@ import config
 from world import World
 from pixel_art import PixelRenderer, CELL, ZOOM_LEVELS
 from season_effects import season_label
-import os
 
 
 # =============================================
@@ -515,12 +518,13 @@ def run_with_visualization(world, resume=None, stage=None, explanation_mode="rul
     ゲームモードは、決着がついたとき結果の辞書 (_stage_outcome)、メニューボタンで戻ったとき "menu"、閉じたとき "quit"。
     ゲームモードでは pygame を終了しない (呼び出し元が続けて画面を出す)。"""
     import pygame
+    import display_manager
     import save_load
     from navigator_panel import NavigatorPanel
 
     pygame.init()
     pygame.display.set_caption("生態系進化シミュレーション")
-    screen = pygame.display.set_mode((WINDOW_WIDTH, WINDOW_HEIGHT))
+    screen = display_manager.get_surface((WINDOW_WIDTH, WINDOW_HEIGHT))
     clock = pygame.time.Clock()
     font, big_font, small_font = _load_fonts(pygame)
     renderer = PixelRenderer(pygame, world, small_font)
@@ -606,7 +610,7 @@ def run_with_visualization(world, resume=None, stage=None, explanation_mode="rul
 
     while running:
         gen_before = world.generation    # ゲームモードの失敗の判定で、絶滅した世代として使う
-        for event in pygame.event.get():
+        for event in display_manager.poll_events():
             if confirm_menu:                         # 確認ダイアログ中は、はい/いいえ/Esc/閉じるだけ受け付ける
                 _, yes_rect, no_rect = _confirm_rects()
                 if event.type == pygame.QUIT:
@@ -728,7 +732,7 @@ def run_with_visualization(world, resume=None, stage=None, explanation_mode="rul
                         follow = False
                 drag_start = None
             elif event.type == pygame.MOUSEWHEEL:
-                mx, my = pygame.mouse.get_pos()
+                mx, my = display_manager.get_mouse_pos()
                 if mx < GRID_PANEL_SIZE and event.y != 0:
                     renderer.zoom_step(1 if event.y > 0 else -1, (mx, my))
 
@@ -793,7 +797,7 @@ def run_with_visualization(world, resume=None, stage=None, explanation_mode="rul
                             event_state=stage_events.hint_state() if stage_events else None)      # 隕石の状態 (リーフのヒント用)
             speed_button_rects = game_panel.speed_rects
             if skill_sel is not None:                        # 盤面に、スキルが届く範囲を円で出す
-                mx, my = pygame.mouse.get_pos()
+                mx, my = display_manager.get_mouse_pos()
                 if mx < GRID_PANEL_SIZE:
                     radius = next(sk for sk in game.skills if sk["id"] == skill_sel["id"])["params"].get("radius")
                     if radius:
@@ -822,6 +826,7 @@ def run_with_visualization(world, resume=None, stage=None, explanation_mode="rul
                 screen.blit(msg, rect)
             else:
                 toast = None
+        display_manager.present(flip=False)
         pygame.display.flip()
         clock.tick(60)
 
@@ -835,7 +840,9 @@ def run_with_visualization(world, resume=None, stage=None, explanation_mode="rul
     status_panel.close()
     if stage is not None:      # ゲームモードは pygame を終了しない (結果画面・ステージ選択画面が続けて使う)
         return stage_result or ("menu" if back_to_menu else "quit")
-    pygame.quit()
+    if not display_manager.is_shared_session():
+        display_manager.reset_window_state()
+        pygame.quit()
     if back_to_menu:
         return "menu"      # 進行は破棄してタイトル画面へ (結果グラフも保存しない)
     save_result_graph(world)
@@ -935,34 +942,38 @@ def save_result_graph(world):
 # =============================================
 if __name__ == "__main__":
     if config.VISUALIZE:
+        import display_manager
         import theme
+        display_manager.enable_dpi_awareness()
         theme.load_settings()                         # 保存してある配色を読む (なければ既定の草原)
+        display_manager.load_settings()               # 保存してある解像度・フルスクリーン設定を読む
         from title_screen import show_title_screen
         from settings_screen import show_settings_screen, apply_settings
         import save_load
-        while True:
-            if show_title_screen() != "god":
-                break
-            message = None
-            launched = False
-            while True:                                   # 設定画面 (戻る → タイトル画面へ)
-                action, payload = show_settings_screen(message)
+        with display_manager.shared_session():
+            while True:
+                if show_title_screen() != "god":
+                    break
                 message = None
-                if action == "start":
-                    apply_settings(payload)               # World() を作る前にconfigへ反映する
-                    launched = run_with_visualization(World(), explanation_mode=payload.get("explanation_mode", "rule")) != "menu"   # "menu"ならタイトル画面からやり直す
-                elif action == "load":
-                    try:
-                        state = save_load.load_game()
-                    except save_load.LoadError as e:
-                        message = str(e)                  # 落とさず、設定画面にメッセージを出して戻る
-                        continue
-                    launched = run_with_visualization(state["world"], resume=state,
-                                                      explanation_mode=payload.get("explanation_mode", "rule")) != "menu"
-                elif action == "quit":
-                    launched = True
-                break
-            if launched:
-                break
+                launched = False
+                while True:                                   # 設定画面 (戻る → タイトル画面へ)
+                    action, payload = show_settings_screen(message)
+                    message = None
+                    if action == "start":
+                        apply_settings(payload)               # World() を作る前にconfigへ反映する
+                        launched = run_with_visualization(World(), explanation_mode=payload.get("explanation_mode", "rule")) != "menu"   # "menu"ならタイトル画面からやり直す
+                    elif action == "load":
+                        try:
+                            state = save_load.load_game()
+                        except save_load.LoadError as e:
+                            message = str(e)                  # 落とさず、設定画面にメッセージを出して戻る
+                            continue
+                        launched = run_with_visualization(state["world"], resume=state,
+                                                          explanation_mode=payload.get("explanation_mode", "rule")) != "menu"
+                    elif action == "quit":
+                        launched = True
+                    break
+                if launched:
+                    break
     else:
         run_headless(World())

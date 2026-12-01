@@ -1,6 +1,7 @@
 """Assistant overview in the existing sidebar; detailed inspector stays available."""
 import pygame
 
+import display_manager
 from navigator_explainer import PROFILE_NAMES
 from annual_report import AnnualHistory, waiting_population_reports
 from status_panel import StatusPanel as DetailedPanel
@@ -73,10 +74,10 @@ class NavigatorPanel:
                         self.detail.open = True
                 return True
         if (self.view == 'ai' and event.type == pygame.MOUSEWHEEL
-                and self.rect.collidepoint(pygame.mouse.get_pos())):
+                and self.rect.collidepoint(display_manager.get_mouse_pos())):
             self.ai.handle_event(event)
         # A wheel over the navigator must never zoom the map behind it.
-        return event.type == pygame.MOUSEWHEEL and self.rect.collidepoint(pygame.mouse.get_pos())
+        return event.type == pygame.MOUSEWHEEL and self.rect.collidepoint(display_manager.get_mouse_pos())
 
     def _refresh(self, world, org):
         entry = self.annual.displayed()
