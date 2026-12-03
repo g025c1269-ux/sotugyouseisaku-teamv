@@ -7,7 +7,8 @@ from queue import Empty, Queue
 from threading import Thread
 
 from annual_report import AnnualHistory
-from ollama_explainer import OllamaError, OllamaExplainer
+from ollama_explainer import (OllamaError, OllamaExplainer, load_ai_settings,
+                              settings_for_selection)
 
 
 @dataclass
@@ -21,7 +22,12 @@ class Comment:
 
 
 class AINavigator:
-    def __init__(self, client=None, log_path=None):
+    def __init__(self, client=None, log_path=None, model=None, provider=None):
+        if client is None and model:
+            try:
+                client = OllamaExplainer(settings_for_selection(load_ai_settings(), model, provider))
+            except Exception:
+                client = None
         self.client = client
         self.annual = AnnualHistory(log_path)
         self.busy = False
@@ -99,13 +105,13 @@ class AINavigator:
 
 class AINavigatorView:
     """Annual history in the existing sidebar."""
-    def __init__(self, rect, controller=None):
+    def __init__(self, rect, controller=None, model=None, provider=None):
         import pygame
-        self.controller = controller or AINavigator()
+        self.controller = controller or AINavigator(model=model, provider=provider)
         x, y, w, h = rect
-        self.previous_rect = pygame.Rect(x + 12, y + 122, 115, 34)
-        self.latest_rect = pygame.Rect(x + 139, y + 122, 115, 34)
-        self.next_rect = pygame.Rect(x + 266, y + 122, 115, 34)
+        self.previous_rect = pygame.Rect(x + 12, y + 90, 120, 28)
+        self.latest_rect = pygame.Rect(x + 140, y + 90, 120, 28)
+        self.next_rect = pygame.Rect(x + 268, y + 90, 120, 28)
         self.scroll = 0
         self.max_scroll = 0
         self._display_key = None
@@ -140,13 +146,7 @@ class AINavigatorView:
         import pygame
         controller = self.controller
         x, y, w, h = panel.rect
-        pygame.draw.rect(screen, (12, 29, 23), panel.rect)
-        panel._mascot(screen, (x + 25, y + 30), (173, 209, 138))
-        screen.blit(panel.heading.render('リーフのAIナビ', True, (232, 242, 220)), (x + 48, y + 16))
-        self._button(screen, panel.small, panel.detail_rect, '観察')
-        self._button(screen, panel.small, panel.close_rect, '閉じる')
-        screen.blit(panel.small.render('1年ごとに生態系を振り返るよ', True, (155, 186, 165)), (x + 12, y + 51))
-        screen.blit(panel.font.render('年間総括', True, (232, 242, 220)), (x + 12, y + 82))
+        panel._draw_header_and_tabs(screen, 'リーフのAI解説', active_view='ai')
         history = controller.annual
         entry = history.displayed()
         for rect, label in ((self.previous_rect, '前の総括'), (self.latest_rect, '最新へ'), (self.next_rect, '次の総括')):
@@ -164,6 +164,7 @@ class AINavigatorView:
             if entry['error']:
                 kind = entry.get('error_kind', '')
                 reason = {'timeout': 'タイムアウト', 'response_format': '回答形式エラー',
+                          'generation_error': '出力が途中で終了', 'auth_error': 'APIキーエラー',
                           'connection_error': 'Ollama接続不可', 'model_not_found': 'モデル未導入',
                           'http_error': 'Ollama応答エラー'}.get(kind, 'AI生成失敗')
                 message += ' / ' + reason + '：通常解説に切り替え' if pending else ''
@@ -173,18 +174,18 @@ class AINavigatorView:
             title = '最初の1年間を観察中！'
             text = '1年が終わったら、草食たちと肉食組の変化を振り返るよ。草食・肉食の観察メモも確認できるよ！'
             caption = '年末に1回更新 / 途中終了時は記録のみ保存'
-        notes = '完成した総括は次の総括まで残るよ。過去の総括は前後ボタンで確認。「reports」に入力データと回答を保存するよ。'
+        notes = '完成した総括は次の総括まで残るよ。過去の総括は前後ボタンで確認。「reports」に入力データと回答(JSON)を保存し、総括は「annual_summary.md」にも書き出すよ。'
         if history.save_error:
             notes = history.save_error
-        for i, line in enumerate(panel._wrap(message, panel.small, w - 24)):
-            screen.blit(panel.small.render(line, True, (234, 198, 137)), (x + 12, y + 172 + i * 20))
+        for i, line in enumerate(panel._wrap(message, panel.small, w - 24)[:2]):
+            screen.blit(panel.small.render(line, True, (234, 198, 137)), (x + 12, y + 124 + i * 17))
         panel.layouts = []
         display_key = (title, text)
         if display_key != self._display_key:
             self.scroll = 0
             self._display_key = display_key
         # Keep the existing bubble/icon; scroll only its text, without truncation.
-        panel._card(screen, y + 225, 240, title, '', '', (173, 209, 138))
+        panel._card(screen, y + 162, 344, title, '', '', (173, 209, 138))
         bubble = panel.layouts[-1][0]
         font = panel.small
         lines = panel._wrap(text, font, bubble.width - 20)
@@ -199,8 +200,8 @@ class AINavigatorView:
         screen.set_clip(clip)
         if self.max_scroll:
             caption += ' / 吹き出し内はホイールでスクロール'
-        for i, line in enumerate(panel._wrap(caption, panel.small, w - 24)):
-            screen.blit(panel.small.render(line, True, (161, 190, 169)), (x + 12, y + 480 + i * 20))
-        for i, line in enumerate(panel._wrap(notes, panel.small, w - 24)):
-            screen.blit(panel.small.render(line, True, (161, 190, 169)), (x + 12, y + 519 + i * 20))
-        screen.blit(panel.small.render('N:元の表示 / Tab:数値詳細 / Esc:終了', True, (156, 183, 166)), (x + 12, panel.rect.bottom - 24))
+        for i, line in enumerate(panel._wrap(caption, panel.small, w - 24)[:2]):
+            screen.blit(panel.small.render(line, True, (161, 190, 169)), (x + 12, y + 512 + i * 17))
+        for i, line in enumerate(panel._wrap(notes, panel.small, w - 24)[:3]):
+            screen.blit(panel.small.render(line, True, (161, 190, 169)), (x + 12, y + 550 + i * 17))
+        screen.blit(panel.small.render('N:閉じる / G:遺伝子 / Tab:個体詳細', True, (156, 183, 166)), (x + 12, panel.rect.bottom - 22))

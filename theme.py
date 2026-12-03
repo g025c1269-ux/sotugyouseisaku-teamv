@@ -25,6 +25,8 @@ import json
 import os
 from pathlib import Path
 
+import app_paths
+
 THEMES = {
     # いまの配色 (変更前と同じ)
     "dark": {
@@ -169,7 +171,7 @@ THEMES = {
 DEFAULT_THEME = "meadow"
 THEME_ORDER = ("meadow", "sky", "dusk", "dark")                 # 配色ボタンで切り替わる順
 DISPLAY_NAMES = {"meadow": "草原", "sky": "青空", "dusk": "夕方", "dark": "夜"}
-SETTINGS_PATH = Path(__file__).resolve().parent / "saves" / "ui_settings.json"      # 選んだ配色の保存先 (saves/ は .gitignore 済み)
+SETTINGS_PATH = app_paths.saves_dir() / "ui_settings.json"      # 選んだ配色の保存先 (saves/ は .gitignore 済み)
 _current = DEFAULT_THEME
 
 
@@ -208,7 +210,7 @@ def load_settings():
 def save_settings():
     """いまの配色を保存する (保存できなくても、画面は止めない)。"""
     try:
-        SETTINGS_PATH.parent.mkdir(exist_ok=True)
+        SETTINGS_PATH.parent.mkdir(parents=True, exist_ok=True)
         saved = {}
         try:                                         # 配色以外の項目 (季節の演出の設定など) は、消さずに残す
             with open(SETTINGS_PATH, encoding="utf-8") as f:

@@ -3,6 +3,7 @@ import hashlib
 import json
 from pathlib import Path
 
+import app_paths
 from status_explainer import StatusExplainer
 
 CORE = ('cold_resistance', 'speed', 'metabolism', 'river_tolerance', 'mountain_tolerance')
@@ -14,7 +15,7 @@ PROFILE_NAMES = {'river_tolerance':'river', 'mountain_tolerance':'mountain',
 class NavigatorExplainer:
     def __init__(self, data_path=None):
         self.classifier = StatusExplainer()
-        path = data_path or Path(__file__).with_name('data') / 'navigator_text.json'
+        path = data_path or app_paths.resource_path('data', 'navigator_text.json')
         self.text = json.loads(Path(path).read_text(encoding='utf-8'))
 
     def _variant(self, alternatives, key):

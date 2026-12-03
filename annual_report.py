@@ -3,8 +3,10 @@ import copy
 from datetime import datetime, timezone
 import json
 from pathlib import Path
+import re
 import uuid
 
+import app_paths
 import config
 from navigator_explainer import NavigatorExplainer
 from season_effects import season_of, year_of
@@ -179,7 +181,7 @@ class AnnualHistory:
         self.recorder = AnnualRecorder()
         self.entries = {}
         self.selected_year = None  # None follows the latest completed response.
-        self.log_path = Path(log_path) if log_path is not None else Path.cwd() / 'reports' / (
+        self.log_path = Path(log_path) if log_path is not None else app_paths.reports_dir() / (
             datetime.now(timezone.utc).strftime('annual_%Y%m%dT%H%M%S_') + uuid.uuid4().hex[:8] + '.json')
         self.save_error = ''
 
@@ -206,6 +208,55 @@ class AnnualHistory:
             self.add(context)
         return result
 
+    @property
+    def markdown_path(self):
+        # 単一ファイルへ毎回上書きする (実行のたびにファイルが増えないように)
+        return self.log_path.parent / 'annual_summary.md'
+
+    @staticmethod
+    def _source_label(entry, partial):
+        if entry.get('text'):
+            label = 'AI総括'
+        else:
+            label = {'interrupted': '未完了（通常解説）', 'incomplete': '途中（未完成）',
+                     'fallback': '通常解説（AI生成失敗）'}.get(entry.get('status'), '生成待ち')
+        return label + '・途中まで' if partial else label
+
+    @staticmethod
+    def _sentence_breaks(text):
+        # 句点・感嘆・疑問の直後で改行し、Markdownでも文ごとに読みやすくする
+        parts = re.split(r'(?<=[。！？!?])(?![。！？!?])', text)
+        return '\n'.join(part for part in parts if part)
+
+    def markdown(self):
+        lines = ['# 生態系シミュレーション 年間総括', '',
+                 f'- 1年 = {self.recorder.cycle}世代']
+        years = sorted(self.entries)
+        if years:
+            lines.append(f'- 記録した年: {years[0]}〜{years[-1]}年目')
+        lines.append('')
+        for year in years:
+            entry = self.entries[year]
+            context = entry['context']
+            changes, env = context['changes'], context['environment']
+            lines.append(f"## {year}年目（第{context['start']['generation']}〜{context['end']['generation']}世代）"
+                         f" — {self._source_label(entry, context.get('partial'))}")
+            lines.append('')
+            summary = [f"{label} {changes[key]['start_count']}→{changes[key]['end_count']}匹"
+                       f"（{changes[key]['count_delta']:+d}）"
+                       for key, label in (('herbivore', '草食'), ('carnivore', '肉食'))]
+            start_c, end_c = env.get('temperature_start'), env.get('temperature_end')
+            if start_c is not None and end_c is not None:
+                summary.append(f'気温 {start_c:.1f}→{end_c:.1f}°C')
+            lines += [' / '.join(summary), '']
+            body = self._sentence_breaks(entry.get('text') or entry.get('fallback') or '（本文なし）')
+            if entry.get('error'):
+                lines += [body, '', f"- エラー: {entry['error']}"]
+            else:
+                lines.append(body)
+            lines.append('')
+        return '\n'.join(lines).rstrip() + '\n'
+
     def save(self):
         try:
             self.log_path.parent.mkdir(parents=True, exist_ok=True)
@@ -216,6 +267,13 @@ class AnnualHistory:
             self.save_error = ''
         except (OSError, ValueError):
             self.save_error = 'レポートを保存できないよ。画面の履歴は引き続き使えるよ。'
+            return
+        try:
+            temp = self.markdown_path.with_suffix('.tmp')
+            temp.write_text(self.markdown(), encoding='utf-8')
+            temp.replace(self.markdown_path)
+        except (OSError, ValueError):
+            self.save_error = 'Markdownを保存できないよ。レポート(JSON)は保存できたよ。'
 
     def displayed(self):
         if self.selected_year is not None:

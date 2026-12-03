@@ -3,8 +3,10 @@ import json
 import math
 from pathlib import Path
 
+import app_paths
+
 LEVELS = ("LOW", "MID", "HIGH")
-DATA_PATH = Path(__file__).with_name("data") / "status_explanations.json"
+DATA_PATH = app_paths.resource_path("data", "status_explanations.json")
 
 
 class StatusExplainer:

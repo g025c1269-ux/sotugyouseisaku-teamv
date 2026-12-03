@@ -10,9 +10,10 @@ from pathlib import Path
 
 import numpy as np
 
+import app_paths
 import config
 
-SAVE_DIR = Path(__file__).resolve().parent / "saves"
+SAVE_DIR = app_paths.saves_dir()
 SAVE_PATH = SAVE_DIR / "savegame.pkl"
 SAVE_VERSION = 1
 
@@ -44,7 +45,7 @@ def save_game(world, step_in_gen, extinct, done):
         "extinct": extinct,
         "done": done,
     }
-    SAVE_DIR.mkdir(exist_ok=True)
+    SAVE_DIR.mkdir(parents=True, exist_ok=True)
     tmp = SAVE_PATH.with_suffix(".tmp")
     with open(tmp, "wb") as f:
         pickle.dump(state, f, protocol=pickle.HIGHEST_PROTOCOL)

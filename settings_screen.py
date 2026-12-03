@@ -121,6 +121,8 @@ class SettingsScreen:
     def _focus_items(self):
         items = [("row", k) for k, _, _ in self.ROWS if self._enabled(k)]
         items += [("explanation", k) for k in ("rule", "ai")]
+        if self.explanation.mode == "ai":
+            items += [("model", mid) for _, mid, _ in self.explanation.model_options]
         items += [("button", k) for k, _ in self.BUTTONS if self._button_enabled(k)]
         return items
 
@@ -166,9 +168,13 @@ class SettingsScreen:
         if key in ("start", "load") and not self.explanation.can_start():
             return None
         if key == "start":
-            return ("start", dict(self.s, explanation_mode=self.explanation.mode))
+            return ("start", dict(self.s, explanation_mode=self.explanation.mode,
+                                  ai_model=self.explanation.model,
+                                  ai_provider=self.explanation.provider))
         if key == "load":
-            return ("load", {"explanation_mode": self.explanation.mode})
+            return ("load", {"explanation_mode": self.explanation.mode,
+                             "ai_model": self.explanation.model,
+                             "ai_provider": self.explanation.provider})
         return ("back", None)
 
     # ---------- 入力 ----------
@@ -179,6 +185,11 @@ class SettingsScreen:
             self._commit()
             self.focus_id = ("explanation", self.explanation.mode)
             self.s["explanation_mode"] = self.explanation.mode
+            if event.type == pygame.MOUSEBUTTONDOWN:
+                for mid, rect in self.explanation.model_rects.items():
+                    if rect.collidepoint(event.pos):
+                        self.focus_id = ("model", mid)
+                        break
             return None
         if event.type == pygame.QUIT:
             return ("quit", None)
@@ -272,6 +283,17 @@ class SettingsScreen:
                     self.focus_id = ("explanation", key)
                 self.explanation.select(key)
                 self.s["explanation_mode"] = self.explanation.mode
+            return None
+        elif kind == "model":
+            options = [(mid, prov) for _, mid, prov in self.explanation.model_options]
+            if event.key in (pygame.K_LEFT, pygame.K_RIGHT):
+                index = [m for m, _ in options].index(key) + (1 if event.key == pygame.K_RIGHT else -1)
+                index = max(0, min(len(options) - 1, index))
+                mid, prov = options[index]
+                self.explanation.set_model(mid, prov)
+                self.focus_id = ("model", mid)
+            elif event.key in (pygame.K_RETURN, pygame.K_KP_ENTER, pygame.K_SPACE):
+                self.explanation.set_model(*next(o for o in options if o[0] == key))
             return None
         elif kind == "button":
             if event.key in (pygame.K_RETURN, pygame.K_KP_ENTER, pygame.K_SPACE):

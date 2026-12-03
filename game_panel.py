@@ -10,6 +10,7 @@ from pathlib import Path
 import numpy as np
 import pygame
 
+import app_paths
 import config
 import display_manager
 from theme import color as C
@@ -17,7 +18,7 @@ from help_screen import wrap_text
 from season_effects import season_label, season_of
 from skill_art import draw_skill_art
 
-DATA_DIR = Path(__file__).resolve().parent / "data"
+DATA_DIR = app_paths.resource_path("data")
 SPECIES = (("herbivore", "草食", "herb"), ("carnivore", "肉食", "carn"))     # 3つめは theme の色の名前
 CARD_Y, CARD_H = 108, 140          # スキルカードの位置と高さ (上: イラスト 96x72 / 名前 / MPとキー / 不足分)
 NOTE_Y, SPECIES_Y, SPEED_Y = 256, 276, 304   # カードの下: 説明の行 / 補充する種のボタン / 速度ボタンのy

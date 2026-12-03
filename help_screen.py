@@ -7,13 +7,14 @@ from pathlib import Path
 
 import pygame
 
+import app_paths
 import display_manager
 from title_screen import SIZE, _font
 from theme import color as C
 from skill_art import draw_skill_art
 
-PROJECT_DIR = Path(__file__).resolve().parent
-DATA_PATH = PROJECT_DIR / "data" / "help_text.json"
+PROJECT_DIR = app_paths.resource_path()
+DATA_PATH = app_paths.resource_path("data", "help_text.json")
 BODY_SIZES = (22, 20, 18, 16, 14)          # 収まる一番大きい文字サイズを使う
 NO_LINE_START = "。、，．）」』！？!?)"       # 行頭に来ないようにする文字
 
@@ -41,7 +42,11 @@ def load_items(path=DATA_PATH):
 
 def load_skills(source=None):
     """data/skills.json (プロジェクトからの相対パス) のスキル定義を読む。読めなければ空のリスト。"""
-    path = PROJECT_DIR / (source or "data/skills.json")
+    if source:
+        src = Path(source)
+        path = src if src.is_absolute() else app_paths.resource_path(src)
+    else:
+        path = app_paths.resource_path("data", "skills.json")
     try:
         with open(path, encoding="utf-8") as f:
             return [{"id": str(s["id"]), "name": str(s["name"]), "description": str(s["description"]),

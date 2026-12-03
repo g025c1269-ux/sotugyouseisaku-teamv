@@ -8,10 +8,11 @@ from pathlib import Path
 
 import numpy as np
 
+import app_paths
 import config
 from organism import Organism
 
-DATA_DIR = Path(__file__).resolve().parent / "data"
+DATA_DIR = app_paths.resource_path("data")
 
 
 def load_rules(path=DATA_DIR / "game_rules.json"):

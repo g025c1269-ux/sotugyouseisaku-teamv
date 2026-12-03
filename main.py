@@ -9,10 +9,13 @@ import copy
 import os
 import random
 
+import app_paths
 import display_manager
 display_manager.enable_dpi_awareness()  # GUI / pygame 初期化より前に Windows の高DPI対応を有効化
 
 import numpy as np
+import matplotlib
+matplotlib.use("Agg")  # グラフは画像保存のみで画面表示しないため、frozen 環境でも GUI バックエンド不要にする
 import matplotlib.pyplot as plt
 import japanize_matplotlib
 import config
@@ -415,7 +418,7 @@ def _draw_info_panel(screen, pygame, font, big_font, small_font, world, paused, 
 # --------------------------------------------------
 def _load_fonts(pygame):
     # fonts/DotGothic16-Regular.ttf を置くとドット絵フォントになる (無ければ従来のフォント)
-    dot = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fonts", "DotGothic16-Regular.ttf")
+    dot = str(app_paths.resource_path("fonts", "DotGothic16-Regular.ttf"))
     if os.path.exists(dot):
         return pygame.font.Font(dot, 14), pygame.font.Font(dot, 20), pygame.font.Font(dot, 12)
     path = pygame.font.match_font("meiryo,msgothic,yugothic,notosanscjkjp,arial")
@@ -510,7 +513,7 @@ def _initial_season_fx():
 # =============================================
 # リアルタイム可視化モード (pygame)
 # =============================================
-def run_with_visualization(world, resume=None, stage=None, explanation_mode="rule"):
+def run_with_visualization(world, resume=None, stage=None, explanation_mode="rule", ai_model=None, ai_provider=None):
     """resume: セーブからの再開用の辞書 (step_in_gen / extinct / done)。Noneなら新規に1世代目から始める。
     stage: ゲームモードのステージ (data/stages.json の1件)。Noneなら観察モード。
     explanation_mode: "rule"(通常) または "ai"。観察モードの解説だけに使う (ゲームモードでは使わない)。生態系の設定には影響しない。
@@ -530,7 +533,8 @@ def run_with_visualization(world, resume=None, stage=None, explanation_mode="rul
     renderer = PixelRenderer(pygame, world, small_font)
     renderer.show_season_fx = _initial_season_fx()      # 季節の演出 (桜・雪など) は、起動直後はOFF (Eキーで切り替え)
     status_panel = NavigatorPanel((GRID_PANEL_SIZE, 0, INFO_PANEL_WIDTH, WINDOW_HEIGHT),
-                                  ai_enabled=stage is None and explanation_mode == "ai")
+                                  ai_enabled=stage is None and explanation_mode == "ai",
+                                  ai_model=ai_model, ai_provider=ai_provider)
 
     if resume is None:
         world.generation += 1  # 1世代目を開始
@@ -932,14 +936,28 @@ def save_result_graph(world):
     axes[2].grid(alpha=0.3)
 
     plt.tight_layout()
-    filename = f"result_temp{int(config.TEMPERATURE)}.png"
+    out_dir = app_paths.results_dir()
+    if app_paths.is_frozen():
+        out_dir.mkdir(parents=True, exist_ok=True)
+    filename = out_dir / f"result_temp{int(config.TEMPERATURE)}.png"
     plt.savefig(filename, dpi=150, bbox_inches="tight")
+    plt.close(fig)
     print(f"結果グラフを保存しました: {filename}")
 
 
 # =============================================
 # エントリーポイント
 # =============================================
+def _should_auto_show_startup_guide(first_title, allow_headless=False):
+    """起動初回のタイトル画面表示時だけ、設定に応じて使いかたガイドを自動表示するかを返す。"""
+    if not first_title:
+        return False
+    if not allow_headless and os.environ.get("SDL_VIDEODRIVER", "").lower() in ("dummy", "offscreen"):
+        return False
+    import startup_guide
+    return startup_guide.load_show_startup_guide()
+
+
 if __name__ == "__main__":
     if config.VISUALIZE:
         import display_manager
@@ -950,9 +968,12 @@ if __name__ == "__main__":
         from title_screen import show_title_screen
         from settings_screen import show_settings_screen, apply_settings
         import save_load
+        first_title = True
         with display_manager.shared_session():
             while True:
-                if show_title_screen() != "god":
+                show_guide_now = _should_auto_show_startup_guide(first_title)
+                first_title = False
+                if show_title_screen(show_guide=show_guide_now) != "god":
                     break
                 message = None
                 launched = False
@@ -961,15 +982,24 @@ if __name__ == "__main__":
                     message = None
                     if action == "start":
                         apply_settings(payload)               # World() を作る前にconfigへ反映する
-                        launched = run_with_visualization(World(), explanation_mode=payload.get("explanation_mode", "rule")) != "menu"   # "menu"ならタイトル画面からやり直す
+                        launched = run_with_visualization(
+                            World(),
+                            explanation_mode=payload.get("explanation_mode", "rule"),
+                            ai_model=payload.get("ai_model"),
+                            ai_provider=payload.get("ai_provider"),
+                        ) != "menu"   # "menu"ならタイトル画面からやり直す
                     elif action == "load":
                         try:
                             state = save_load.load_game()
                         except save_load.LoadError as e:
                             message = str(e)                  # 落とさず、設定画面にメッセージを出して戻る
                             continue
-                        launched = run_with_visualization(state["world"], resume=state,
-                                                          explanation_mode=payload.get("explanation_mode", "rule")) != "menu"
+                        launched = run_with_visualization(
+                            state["world"], resume=state,
+                            explanation_mode=payload.get("explanation_mode", "rule"),
+                            ai_model=payload.get("ai_model"),
+                            ai_provider=payload.get("ai_provider"),
+                        ) != "menu"
                     elif action == "quit":
                         launched = True
                     break

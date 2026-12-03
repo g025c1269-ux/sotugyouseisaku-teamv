@@ -15,14 +15,15 @@ restore(): build_world が書き換えた config を、build_world を呼ぶ前�
   clear_generations: クリアに必要な世代数 (build_worldでは使わない。ゲーム側が読む)
 """
 import copy
-import importlib.util
 import os
 import pickle
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 
+import app_paths
 import config
 import world as world_module
 from world import World
@@ -52,13 +53,11 @@ _pristine = None       # config.py に書かれている既定値
 
 
 def _pristine_config():
-    """config.py をファイルから読み直した既定値。観察モードの設定画面などで config が書き換わっていても、
-    ステージは必ず既定値から始めるために使う。"""
+    """config.py 読み込み直後の既定値を返す。観察モードの設定画面などで config が書き換わっていても、
+    PyInstaller (frozen) 環境を含めて常に元の既定値からステージを始めるために使う。"""
     global _pristine
     if _pristine is None:
-        spec = importlib.util.spec_from_file_location("config_pristine", config.__file__)
-        _pristine = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(_pristine)
+        _pristine = SimpleNamespace(**copy.deepcopy(config.DEFAULT_VALUES))
     return _pristine
 
 
@@ -172,7 +171,7 @@ def _load_preset(stage):
     path = stage.get("preset")
     if not path:
         return None
-    path = Path(path) if Path(path).is_absolute() else Path(__file__).resolve().parent / path
+    path = Path(path) if Path(path).is_absolute() else app_paths.resource_path(path)
     try:
         with open(path, "rb") as f:
             state = pickle.load(f)

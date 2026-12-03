@@ -11,10 +11,11 @@ from pathlib import Path
 
 import pygame
 
+import app_paths
 from pixel_art import BERRY, BERRY_PALETTE, SPRITE, compose_pixels
 from theme import color as C
 
-SKILL_IMAGE_DIR = Path(__file__).resolve().parent / "assets" / "skills"
+SKILL_IMAGE_DIR = app_paths.resource_path("assets", "skills")
 _images = {}          # スキルのid → 読み込んだ絵 (なければ None)
 _sprites = {}         # (種類, 倍率) → ドット絵
 

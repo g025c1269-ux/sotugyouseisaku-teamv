@@ -30,6 +30,7 @@ LETTERBOX_COLOR = (0, 0, 0)
 SETTINGS_PATH = theme.SETTINGS_PATH
 
 _dpi_awareness_attempted = False
+_icon_applied = False
 _resolution = DEFAULT_RESOLUTION
 _fullscreen = DEFAULT_FULLSCREEN
 _desktop_size = None
@@ -253,6 +254,37 @@ def _centered_window_pos(window_size, desktop_size):
     return (x, y)
 
 
+def _create_leaf_icon_surface(size=64):
+    """タイトル画面と同じ葉っぱモチーフのウィンドウアイコン Surface を生成する。"""
+    surf = pygame.Surface((size, size), pygame.SRCALPHA)
+    c = size // 2
+    r = size // 2 - 3
+    # 草原テーマの背景円 + 緑のリング
+    pygame.draw.circle(surf, (222, 238, 184, 255), (c, c), r)
+    pygame.draw.circle(surf, (76, 146, 52, 255), (c, c), r, max(2, size // 18))
+    # 葉っぱ本体 + 葉脈・茎
+    leaf_w = max(8, int(size * 0.34))
+    leaf_h = max(12, int(size * 0.56))
+    leaf_rect = pygame.Rect(c - leaf_w // 2, int(size * 0.17), leaf_w, leaf_h)
+    pygame.draw.ellipse(surf, (76, 146, 52, 255), leaf_rect)
+    stem_w = max(2, size // 24)
+    pygame.draw.line(surf, (28, 66, 34, 255), (c, int(size * 0.36)), (c, int(size * 0.84)), stem_w)
+    return surf
+
+
+def _apply_window_icon():
+    """ウィンドウ左上・タスクバー用に葉っぱアイコンを設定する (オフスクリーンや失敗時は安全に無視)。"""
+    global _icon_applied
+    if _icon_applied or os.environ.get("SDL_VIDEODRIVER", "").lower() == "dummy":
+        return False
+    try:
+        pygame.display.set_icon(_create_leaf_icon_surface(64))
+        _icon_applied = True
+        return True
+    except Exception:
+        return False
+
+
 def _apply_display_mode():
     """現在の _fullscreen / _resolution に合わせて実ウィンドウを生成・更新する。
 
@@ -263,6 +295,7 @@ def _apply_display_mode():
     enable_dpi_awareness()
     if not pygame.display.get_init():
         pygame.display.init()
+    _apply_window_icon()
     # フルスクリーン切替前に実モニター解像度を確保しておく
     ds = get_desktop_size()
     if _fullscreen:
@@ -463,9 +496,10 @@ def get_mouse_pos():
 
 def reset_window_state():
     """pygame.quit() 後などに内部サーフェス参照をクリアする。"""
-    global _window_surface, _logical_surface
+    global _window_surface, _logical_surface, _icon_applied
     _window_surface = None
     _logical_surface = None
+    _icon_applied = False
 
 
 def is_shared_session():

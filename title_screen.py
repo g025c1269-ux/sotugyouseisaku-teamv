@@ -5,6 +5,7 @@ from pathlib import Path
 import pygame
 
 import display_manager
+import startup_guide
 import theme
 from theme import color as C
 
@@ -41,7 +42,7 @@ def _draw_gear(surface, center, color, hole_color, radius=7):
 class TitleScreen:
     """Owns only menu UI state; never reads or changes simulation parameters."""
 
-    def __init__(self):
+    def __init__(self, show_guide=False):
         self.screen = display_manager.get_surface(SIZE)
         pygame.display.set_caption("ECOSYSTEM — 生態系シミュレーションゲーム")
         self.fonts = {size: _font(size) for size in (12, 14, 16, 18, 22, 24, 28, 64)}
@@ -54,16 +55,24 @@ class TitleScreen:
         self.settings_rect = pygame.Rect(814, 34, 96, 36)       # 「？」の左の歯車付き「設定」ボタン
         self.settings_open = False
         self.res_dropdown_open = False
+        # 起動時「使いかたガイド」モーダル
+        self.guide = startup_guide.StartupGuideModal(_font)
+        self.guide.mouse = self.mouse
+        if show_guide:
+            self.guide.open_guide(0)
         # 設定ポップアップのレイアウト (論理サイズ 1000x600 の中央)
-        self.modal_rect = pygame.Rect(240, 105, 520, 390)
+        self.modal_rect = pygame.Rect(220, 68, 560, 464)
         self.modal_close_rect = pygame.Rect(self.modal_rect.right - 46, self.modal_rect.y + 14, 32, 32)
-        self.res_dropdown_rect = pygame.Rect(450, 188, 280, 38)
-        self.fs_off_rect = pygame.Rect(450, 262, 134, 38)
-        self.fs_on_rect = pygame.Rect(596, 262, 134, 38)
+        self.res_dropdown_rect = pygame.Rect(432, 148, 316, 38)
+        self.fs_off_rect = pygame.Rect(432, 216, 152, 38)
+        self.fs_on_rect = pygame.Rect(596, 216, 152, 38)
         self.theme_option_rects = {
-            key: pygame.Rect(450 + i * 72, 336, 64, 38)
+            key: pygame.Rect(432 + i * 81, 284, 73, 38)
             for i, key in enumerate(theme.THEME_ORDER)
         }
+        self.guide_show_rect = pygame.Rect(432, 352, 92, 38)
+        self.guide_hide_rect = pygame.Rect(532, 352, 92, 38)
+        self.guide_open_rect = pygame.Rect(638, 352, 110, 38)
         self._set_buttons()
 
     def _set_buttons(self):
@@ -144,9 +153,30 @@ class TitleScreen:
                     theme.set_theme(key)
                     theme.save_settings()
                     return None
+            if self.guide_show_rect.collidepoint(pos):
+                self.guide.show_on_startup = True
+                startup_guide.save_show_startup_guide(True)
+                return None
+            if self.guide_hide_rect.collidepoint(pos):
+                self.guide.show_on_startup = False
+                startup_guide.save_show_startup_guide(False)
+                return None
+            if self.guide_open_rect.collidepoint(pos):
+                self._close_settings()
+                self.guide.open_guide(0)
+                self.guide.mouse = self.mouse
+                return None
         return None
 
     def handle_event(self, event):
+        if self.guide.open:
+            if event.type == pygame.MOUSEMOTION:
+                self.mouse = event.pos
+                self.keyboard = False
+            result = self.guide.handle_event(event)
+            if result == "quit":
+                return "quit"
+            return None
         if self.settings_open:
             return self._handle_settings_event(event)
         if event.type == pygame.QUIT:
@@ -158,6 +188,7 @@ class TitleScreen:
             if self._help_hit(event.pos):
                 return "help"
             if self.page == "title" and self.settings_rect.collidepoint(event.pos):
+                self.guide.show_on_startup = startup_guide.load_show_startup_guide()
                 self.settings_open = True
                 self.res_dropdown_open = False
                 return None
@@ -254,7 +285,7 @@ class TitleScreen:
             self._text(label, 16, center=rect.center)
 
         # 項目3: 配色 (草原 / 青空 / 夕方 / 夜)
-        self._text("配色", 18, midleft=(self.modal_rect.x + 32, 355))
+        self._text("配色", 18, midleft=(self.modal_rect.x + 32, 303))
         cur_theme = theme.current_theme()
         for key, rect in self.theme_option_rects.items():
             selected = (cur_theme == key)
@@ -266,9 +297,27 @@ class TitleScreen:
             # テーマの雰囲気を示す小さなカラードット + 名前
             swatch_bg = theme.THEMES[key]["bg"]
             swatch_edge = theme.THEMES[key]["accent"]
-            pygame.draw.circle(self.screen, swatch_bg, (rect.x + 12, rect.centery), 5)
-            pygame.draw.circle(self.screen, swatch_edge, (rect.x + 12, rect.centery), 5, 1)
-            self._text(theme.display_name(key), 14, center=(rect.x + 40, rect.centery))
+            pygame.draw.circle(self.screen, swatch_bg, (rect.x + 14, rect.centery), 5)
+            pygame.draw.circle(self.screen, swatch_edge, (rect.x + 14, rect.centery), 5, 1)
+            self._text(theme.display_name(key), 14, center=(rect.x + 44, rect.centery))
+
+        # 項目4: 使いかたガイド (起動時 [ 表示 ] [ 非表示 ] + [ 今すぐ見る ])
+        self._text("使いかたガイド", 18, midleft=(self.modal_rect.x + 32, self.guide_show_rect.centery))
+        guide_on = self.guide.show_on_startup
+        for is_on, label, rect in ((True, "表示", self.guide_show_rect), (False, "非表示", self.guide_hide_rect)):
+            selected = (guide_on == is_on)
+            hovered = (not self.res_dropdown_open) and rect.collidepoint(self.mouse)
+            fill = C("button_hover") if selected else (C("card_hover") if hovered else C("button"))
+            edge = C("accent") if (selected or hovered) else C("button_edge")
+            pygame.draw.rect(self.screen, fill, rect, border_radius=8)
+            pygame.draw.rect(self.screen, edge, rect, 2 if selected else 1, border_radius=8)
+            self._text(label, 14, center=rect.center)
+        open_hover = (not self.res_dropdown_open) and self.guide_open_rect.collidepoint(self.mouse)
+        pygame.draw.rect(self.screen, C("button_hover") if open_hover else C("button"), self.guide_open_rect, border_radius=8)
+        pygame.draw.rect(self.screen, C("accent") if open_hover else C("button_edge"), self.guide_open_rect, 1, border_radius=8)
+        self._text("今すぐ見る", 14, center=self.guide_open_rect.center)
+        self._text("※起動時の自動表示を切り替えられます", 12,
+                   midleft=(self.guide_show_rect.x + 2, self.guide_show_rect.bottom + 14), color=C("muted"))
 
         # 下部案内テキスト
         self._text("F11キーでいつでもフルスクリーンを切り替えられます", 14,
@@ -332,34 +381,37 @@ class TitleScreen:
             pygame.draw.rect(self.screen, C("surface"), (280, 266, 440, 116), border_radius=14)
             self._text("準備中", 28, (500, 304), color=C("accent_bright"))
             self._text("新しいミッションを準備しています。", 18, (500, 348), color=C("muted"))
+        modal_open = self.settings_open or self.guide.open
         for i, (_, label, rect) in enumerate(self.buttons):
-            active = (not self.settings_open) and (self.focus == i if self.keyboard else rect.collidepoint(self.mouse))
+            active = (not modal_open) and (self.focus == i if self.keyboard else rect.collidepoint(self.mouse))
             pygame.draw.rect(self.screen, C("button_hover") if active else C("button"), rect, border_radius=9)
             pygame.draw.rect(self.screen, C("accent") if active else C("button_edge"), rect, 1, border_radius=9)
             self._text(label, 22, rect.center)
         self._text("マウスで選択  /  ↑↓・Enterでも操作できます" + ("  /  C:配色" if self.page == "title" else ""), 14, (500, 557), color=C("muted"))
         if self.page == "title":
-            hover = (not self.settings_open) and (not self.keyboard) and self.settings_rect.collidepoint(self.mouse)
+            hover = (not modal_open) and (not self.keyboard) and self.settings_rect.collidepoint(self.mouse)
             btn_fill = C("button_hover") if hover else C("button")
             pygame.draw.rect(self.screen, btn_fill, self.settings_rect, border_radius=8)
             pygame.draw.rect(self.screen, C("accent") if hover else C("button_edge"), self.settings_rect, 1, border_radius=8)
             _draw_gear(self.screen, (self.settings_rect.x + 22, self.settings_rect.centery), C("text"), btn_fill, radius=6)
             self._text("設定", 16, center=(self.settings_rect.x + 60, self.settings_rect.centery))
-            hover = (not self.settings_open) and self._help_hit(self.mouse)
+            hover = (not modal_open) and self._help_hit(self.mouse)
             pygame.draw.circle(self.screen, C("button_hover") if hover else C("button"), self.help_center, self.help_radius)
             pygame.draw.circle(self.screen, C("accent") if hover else C("button_edge"), self.help_center, self.help_radius, 2)
             self._text("？", 28, self.help_center)
             self._text("解説", 14, (self.help_center[0], self.help_center[1] + 36), color=C("muted"))
         if self.settings_open:
             self._draw_settings_popup()
+        elif self.guide.open:
+            self.guide.draw(self.screen)
 
 
-def show_title_screen():
+def show_title_screen(show_guide=False):
     """Return 'god' or 'quit'; caller owns launching the unchanged simulation."""
     if not pygame.get_init():
         pygame.init()
     try:
-        menu = TitleScreen()
+        menu = TitleScreen(show_guide=show_guide)
         clock = pygame.time.Clock()
         while True:
             for event in display_manager.poll_events():

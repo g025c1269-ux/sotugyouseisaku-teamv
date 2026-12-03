@@ -97,3 +97,13 @@ RL_REWARD_REPRODUCE   = 5.0
 RL_PENALTY_PREDATOR   = -0.5
 RL_PENALTY_LOW_ENERGY = -0.5
 RL_LOW_ENERGY_THRESH  = 0.25   # 最大エネルギーに対する割合
+
+# モジュール読み込み直後の既定値スナップショット
+# (PyInstaller 実行環境でも stage_setup が元の既定値へ復元できるように保持)
+import copy as _copy
+DEFAULT_VALUES = {
+    _k: _copy.deepcopy(_v)
+    for _k, _v in list(globals().items())
+    if _k.isupper() and not _k.startswith("_")
+}
+del _copy

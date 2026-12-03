@@ -14,14 +14,15 @@ from pathlib import Path
 
 import pygame
 
+import app_paths
 import display_manager
 from title_screen import SIZE, _font
 from theme import color as C
 from help_screen import wrap_text
 
-DATA_PATH = Path(__file__).resolve().parent / "data" / "stages.json"
-GAME_HELP_PATH = Path(__file__).resolve().parent / "data" / "game_help_text.json"
-STAGE_IMAGE_DIR = Path(__file__).resolve().parent / "assets" / "stages"
+DATA_PATH = app_paths.resource_path("data", "stages.json")
+GAME_HELP_PATH = app_paths.resource_path("data", "game_help_text.json")
+STAGE_IMAGE_DIR = app_paths.resource_path("assets", "stages")
 NOTICE_MS = 1500
 # 横スクロール(カルーセル)の見た目: 中央のカードを大きく、左右の隣のカードを小さく少しだけ見せる
 SLIDE_MS = 260                       # 切り替えのスライドにかける時間
