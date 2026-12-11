@@ -10,7 +10,7 @@ from navigator_explainer import NavigatorExplainer, CORE
 
 
 def animal(species='herbivore', **genes):
-    values = {k:.5 for k in (*CORE, 'hunger_threshold')}
+    values = {k:.5 for k in (*CORE, 'hunger_threshold', 'immunity')}
     values.update(genes)
     return SimpleNamespace(org_type=species, alive=True, genes=values,
                            energy=60., max_energy=100., age=0, x=0, y=0)
@@ -148,6 +148,111 @@ class NavigatorLayoutTests(unittest.TestCase):
         self.assertFalse(self.panel.open)
         self.panel.handle_event(pg.event.Event(pg.KEYDOWN, key=pg.K_n), None)
         self.assertTrue(self.panel.open)
+
+    def test_gene_view_toggles_and_draws_history(self):
+        pg = self.pg
+        gens = list(range(1, 25))
+        history = {'generation': gens}
+        for prefix in ('herb', 'carn'):
+            for trait in ('cold_resistance', 'speed', 'metabolism', 'river_tolerance', 'mountain_tolerance'):
+                history[f'{prefix}_{trait}'] = [0.4 + 0.02 * i for i in range(len(gens))]
+        self.world.history = history
+        self.assertTrue(self.panel.handle_event(pg.event.Event(pg.KEYDOWN, key=pg.K_g), None, self.world))
+        self.assertEqual(self.panel.view, 'genes')
+        self.panel.draw(self.screen, None, self.world)  # charts render without error
+        self.panel.handle_event(pg.event.Event(pg.KEYDOWN, key=pg.K_g), None, self.world)
+        self.assertEqual(self.panel.view, 'overview')
+        last, delta = self.panel._gene_change(gens, history['herb_speed'])
+        self.assertAlmostEqual(last, 0.4 + 0.02 * 23)
+        self.assertAlmostEqual(delta, 0.02 * 12)
+
+    def test_shared_tab_bar_rule_mode_layout_and_clicks(self):
+        pg = self.pg
+        from navigator_panel import NavigatorPanel
+        panel = NavigatorPanel((640, 0, 400, 640), ai_enabled=False)
+        panel.open = True
+        self.assertIsNone(panel.ai)
+        self.assertIsNone(panel.ai_rect)
+        tab_rects = [panel.overview_rect, panel.genes_rect, panel.detail_rect]
+        # Disjoint and inside panel, never colliding with close_rect
+        for i, r in enumerate(tab_rects):
+            self.assertTrue(panel.rect.contains(r))
+            self.assertFalse(r.colliderect(panel.close_rect))
+            for other in tab_rects[i + 1:]:
+                self.assertFalse(r.colliderect(other))
+
+        def click(pos, org=None):
+            return panel.handle_event(pg.event.Event(pg.MOUSEBUTTONDOWN, button=1, pos=pos), org, self.world)
+
+        # Clicking detail tab without selected organism stays on current view
+        self.assertEqual(panel.view, 'overview')
+        click(panel.detail_rect.center, org=None)
+        self.assertEqual(panel.view, 'overview')
+
+        # Switch overview -> genes -> overview
+        click(panel.genes_rect.center, org=None)
+        self.assertEqual(panel.view, 'genes')
+        click(panel.overview_rect.center, org=None)
+        self.assertEqual(panel.view, 'overview')
+
+        # Clicking old AI-button area does not enter 'ai' view in normal mode
+        click((panel.rect.right - 40, 60), org=None)
+        self.assertNotEqual(panel.view, 'ai')
+
+        # Selecting an organism enables detail tab
+        org = self.world.organisms[0]
+        click(panel.detail_rect.center, org=org)
+        self.assertEqual(panel.view, 'detail')
+        self.assertTrue(panel.detail.open)
+
+    def test_shared_tab_bar_ai_mode_transitions_and_g_key(self):
+        pg = self.pg
+        from navigator_panel import NavigatorPanel
+        panel = NavigatorPanel((640, 0, 400, 640), ai_enabled=True)
+        panel.open = True
+        self.assertIsNotNone(panel.ai)
+        self.assertIsNotNone(panel.ai_rect)
+        self.assertFalse(hasattr(panel.ai, 'tabs'))
+        tab_rects = [panel.ai_rect, panel.overview_rect, panel.genes_rect, panel.detail_rect]
+        for i, r in enumerate(tab_rects):
+            self.assertTrue(panel.rect.contains(r))
+            self.assertFalse(r.colliderect(panel.close_rect))
+            for other in tab_rects[i + 1:]:
+                self.assertFalse(r.colliderect(other))
+
+        org = self.world.organisms[0]
+        def click(rect, selected=org):
+            return panel.handle_event(pg.event.Event(pg.MOUSEBUTTONDOWN, button=1, pos=rect.center), selected, self.world)
+
+        self.assertEqual(panel.view, 'ai')
+        # Click all 4 tabs cleanly from every view (no phantom buttons)
+        click(panel.genes_rect)
+        self.assertEqual(panel.view, 'genes')
+        click(panel.ai_rect)
+        self.assertEqual(panel.view, 'ai')
+        click(panel.overview_rect)
+        self.assertEqual(panel.view, 'overview')
+        click(panel.genes_rect)
+        self.assertEqual(panel.view, 'genes')
+        click(panel.detail_rect, selected=None)
+        self.assertEqual(panel.view, 'genes')  # disabled when no organism selected
+        click(panel.detail_rect, selected=org)
+        self.assertEqual(panel.view, 'detail')
+        # Tab returns to overview
+        panel.handle_event(pg.event.Event(pg.KEYDOWN, key=pg.K_TAB), org, self.world)
+        self.assertEqual(panel.view, 'overview')
+        # Switch to ai, press G -> genes, press G again -> returns to ai
+        click(panel.ai_rect)
+        self.assertEqual(panel.view, 'ai')
+        panel.handle_event(pg.event.Event(pg.KEYDOWN, key=pg.K_g), org, self.world)
+        self.assertEqual(panel.view, 'genes')
+        panel.handle_event(pg.event.Event(pg.KEYDOWN, key=pg.K_g), org, self.world)
+        self.assertEqual(panel.view, 'ai')
+        # Draw all 3 shared-header views without error
+        for view_name in ('ai', 'overview', 'genes'):
+            panel.view = view_name
+            panel.draw(self.screen, org, self.world)
+        panel.close()
 
 
 if __name__ == '__main__':

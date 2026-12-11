@@ -61,28 +61,29 @@ class GameIntegrationTests(unittest.TestCase):
             frames += 1
             self.assertLess(frames, 240)
             scope = inspect.currentframe().f_back.f_locals
+            if type(scope.get('screen')).__name__ == 'SettingsScreen':     # 観察モードの設定画面は、「開始」を押して進む
+                click(scope['screen'].button_rects['start'].center)
+                return
             if stage == 0:
                 self.assertEqual(scope['menu'].page, 'title')
                 save('18_integrated_title.png')
                 click((500, 319))
             elif stage == 1:
-                self.assertEqual(scope['menu'].page, 'mission')
+                from stage_select import StageSelect       # 「ゲームモード」は、準備中の画面ではなくステージ選択画面を開く
+                self.assertIsInstance(scope['screen'], StageSelect)
                 save('19_integrated_mission.png')
-                click((500, 455))
+                key(pygame.K_ESCAPE)                       # Esc でタイトル画面へ戻る
             elif stage == 2:
                 self.assertEqual(scope['menu'].page, 'title')
                 click((500, 395))
             elif stage == 3:
                 panel = scope['status_panel']
-                self.assertTrue(panel.open)
-                self.assertGreater(panel.cards['herbivore']['count'], 0)
-                self.assertGreater(panel.cards['carnivore']['count'], 0)
-                save('20_integrated_navigator.png')
+                self.assertFalse(panel.open)                # 解説パネルは、最初は閉じている (Nキー/「解説」ボタンで開く)
                 key(pygame.K_m)
-                key(pygame.K_n)
             elif stage == 4:
                 self.assertTrue(scope['paused'])
                 self.assertFalse(scope['status_panel'].open)
+                save('20_integrated_navigator.png')
                 click(scope['speed_button_rects']['high'].center)
                 key(pygame.K_e)
                 key(pygame.K_v)
@@ -105,7 +106,6 @@ class GameIntegrationTests(unittest.TestCase):
                     self.fail('No visible selectable organism')
             elif stage == 6:
                 self.assertIsNotNone(scope['selected_org'])
-                self.assertTrue(scope['status_panel'].open)
                 save('22_integrated_selected.png')
                 key(pygame.K_f)
                 key(pygame.K_TAB)

@@ -42,15 +42,20 @@ class OllamaClientTests(unittest.TestCase):
 
     def setUp(self):
         type(self).status = 200
-        self.set_comment(COMMENT)
+        self.set_sections(COMMENT)
         self.context = {'target': 'annual', 'year': 1, 'snapshot': {'step': 2}}
         self.client = OllamaExplainer(OllamaSettings(base_url=f'http://127.0.0.1:{self.server.server_port}'))
 
-    def set_comment(self, text):
-        type(self).response = json.dumps({'done': True, 'message': {'content': json.dumps({'comment': text}, ensure_ascii=False)}}).encode()
+    def set_sections(self, change, cause=None, outlook=None):
+        payload = {'change': change,
+                   'cause': cause if cause is not None else '気温が下がったことで消耗が増えたのかもしれないね。',
+                   'outlook': outlook if outlook is not None else '来年も両方の群れの変化を見守っていこうね。'}
+        type(self).response = json.dumps({'done': True, 'message': {'content': json.dumps(payload, ensure_ascii=False)}}).encode()
 
     def test_official_api_payload_is_annual_only(self):
-        self.assertEqual(self.client.generate(self.context), COMMENT)
+        text = self.client.generate(self.context)
+        self.assertIn(COMMENT, text)
+        self.assertIn('【今年の変化】', text)
         path, payload = self.calls[-1]
         self.assertEqual(path, '/api/chat')
         self.assertEqual(payload['model'], 'qwen3:4b')
@@ -59,7 +64,8 @@ class OllamaClientTests(unittest.TestCase):
         self.assertEqual(payload['options']['num_predict'], 512)
         self.assertEqual(payload['options']['num_thread'], 4)
         self.assertEqual([m['role'] for m in payload['messages']], ['user'])
-        self.assertEqual(payload['format']['properties']['comment']['maxLength'], 2000)
+        self.assertEqual(payload['format']['required'], ['change', 'cause', 'outlook'])
+        self.assertEqual(payload['format']['properties']['change']['maxLength'], 1000)
         before = len(self.calls)
         for target in ('individual', 'herbivore', 'carnivore'):
             with self.assertRaisesRegex(OllamaError, '年間総括'):
@@ -81,29 +87,36 @@ class OllamaClientTests(unittest.TestCase):
 
     def test_reject_invalid_text_and_accept_character_boundaries(self):
         for text in ('', '短すぎるよ。', 'あ' * 2001, 'a' * 50, '<think>' + 'あ' * 45, None, 123):
-            self.set_comment(text)
+            self.set_sections(text)
             with self.assertRaises(OllamaError):
                 self.client.generate(self.context)
         for n in (40, 80):
-            self.set_comment('草食と肉食' + 'あ' * (n - len('草食と肉食')))
-            self.assertEqual(len(self.client.generate(self.context)), n)
+            body = '草食と肉食' + 'あ' * (n - len('草食と肉食'))
+            self.set_sections(body)
+            self.assertIn(body, self.client.generate(self.context))
 
     def test_annual_request_limits_both_species_and_separate_prompt(self):
         for n in (160, 190):
             text = '草食たちと肉食組。' + 'あ' * (n - len('草食たちと肉食組。'))
-            self.set_comment(text)
-            self.assertEqual(self.client.generate({'target': 'annual', 'year': 1}), text)
+            self.set_sections(text)
+            self.assertIn(text, self.client.generate({'target': 'annual', 'year': 1}))
             payload = self.calls[-1][1]
-            self.assertEqual(payload['format']['properties']['comment']['minLength'], 40)
-            self.assertEqual(payload['format']['properties']['comment']['maxLength'], 2000)
+            for key in ('change', 'cause', 'outlook'):
+                self.assertEqual(payload['format']['properties'][key]['minLength'], 40)
+                self.assertEqual(payload['format']['properties'][key]['maxLength'], 1000)
             self.assertEqual(payload['options']['num_predict'], 512)
             self.assertIs(payload['think'], False)
             self.assertEqual([m['role'] for m in payload['messages']], ['user'])
-            self.assertIn('未来は条件付き', payload['messages'][0]['content'])
+            self.assertIn('条件付き', payload['messages'][0]['content'])
 
     def test_annual_invalid_response_is_kept_for_audit(self):
-        for text in ('あ' * 180, '草食だけ' + 'あ' * 180, '草食と肉食' + 'あ' * 2000):
-            self.set_comment(text)
+        cases = (
+            ('あ' * 5, 'あ' * 5, 'あ' * 5),        # 短すぎる
+            ('あ' * 2000, 'あ' * 5, 'あ' * 5),      # 長すぎる
+            ('', 'あ' * 60, 'あ' * 60),             # 空の欄
+        )
+        for change, cause, outlook in cases:
+            self.set_sections(change, cause, outlook)
             with self.assertRaises(OllamaError) as caught:
                 self.client.generate({'target': 'annual', 'year': 1})
             self.assertTrue(caught.exception.raw_response)

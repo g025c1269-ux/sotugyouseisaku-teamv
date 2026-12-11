@@ -25,7 +25,7 @@ import pygame
 import config
 import main
 import save_load
-from explanation_settings import ExplanationSettings, GUIDE, INSTALL_NOTICE, check_ollama
+from explanation_settings import ExplanationSettings, CLOUD_GUIDE, GUIDE, INSTALL_NOTICE, check_ollama
 from navigator_panel import NavigatorPanel
 from settings_screen import SettingsScreen, default_settings
 from title_screen import _font
@@ -61,7 +61,7 @@ class SettingsTests(unittest.TestCase):
             self.assertEqual(self.s._activate_button('start')[1]['explanation_mode'], 'rule')
             self.assertEqual(self.s._activate_button('load')[1]['explanation_mode'], 'rule')
         for i, (key, _, _) in enumerate(self.s.ROWS):
-            self.assertEqual(self.s.row_rects[key], pygame.Rect(190, 104 + i * 58, 620, 52))
+            self.assertEqual(self.s.row_rects[key], pygame.Rect(190, 102 + i * 51, 620, 46))
         for i, (key, _) in enumerate(self.s.BUTTONS):
             self.assertEqual(self.s.button_rects[key], pygame.Rect(210 + i * 210, 500, 190, 52))
         self.assertFalse(any(INSTALL_NOTICE == text for text, _ in self.s.explanation.layouts))
@@ -72,7 +72,12 @@ class SettingsTests(unittest.TestCase):
         settle(self.s.explanation)
         self.s.draw()
         displayed = [text for text, _ in self.s.explanation.layouts]
-        self.assertTrue(all(text in displayed for text in GUIDE))
+        self.assertTrue(all(text in displayed for text in CLOUD_GUIDE))  # 既定はクラウド
+        self.click(self.s.explanation.model_rects['qwen3:4b'])
+        settle(self.s.explanation)
+        self.s.draw()
+        displayed = [text for text, _ in self.s.explanation.layouts]
+        self.assertTrue(all(text in displayed for text in GUIDE))       # ローカルはOllama案内
         self.assertEqual(self.s._activate_button('start')[1]['explanation_mode'], 'ai')
         self.assertEqual(self.s._activate_button('load')[1]['explanation_mode'], 'ai')
         for _, rect in self.s.explanation.layouts:
@@ -125,6 +130,27 @@ class SettingsTests(unittest.TestCase):
         self.s._start_edit('herb', '123')
         self.s._commit()
         self.assertEqual(self.s.s['herb'], 123)
+
+    def test_ai_model_choice_is_selectable_and_forwarded(self):
+        self.s.explanation.checker = lambda: (True, 'OK')
+        self.click(self.s.explanation.radios['ai'])
+        settle(self.s.explanation)
+        self.assertEqual(self.s.explanation.model, 'deepseek/deepseek-v4.1-flash')
+        self.assertEqual(self.s._activate_button('start')[1]['ai_model'],
+                         'deepseek/deepseek-v4.1-flash')
+        self.assertEqual(self.s._activate_button('start')[1]['ai_provider'], 'openai')
+        qwen = self.s.explanation.model_rects['Qwen/Qwen3.8-27B']
+        self.click(qwen)
+        settle(self.s.explanation)
+        self.assertEqual(self.s.explanation.model, 'Qwen/Qwen3.8-27B')
+        self.assertEqual(self.s._activate_button('load')[1]['ai_model'], 'Qwen/Qwen3.8-27B')
+        self.assertEqual(self.s.focus_id, ('model', 'Qwen/Qwen3.8-27B'))
+        local = self.s.explanation.model_rects['qwen3:4b']
+        self.click(local)
+        settle(self.s.explanation)
+        self.assertEqual(self.s.explanation.model, 'qwen3:4b')
+        self.assertEqual(self.s.explanation.provider, 'ollama')
+        self.assertEqual(self.s._activate_button('start')[1]['ai_provider'], 'ollama')
 
 
 class ProbeTests(unittest.TestCase):
@@ -202,7 +228,7 @@ class GameModeTests(unittest.TestCase):
         self.assertEqual(calls, [])
         self.assertFalse(hasattr(panel.ai.controller, 'request'))
         self.assertFalse(hasattr(panel.ai, 'tabs'))
-        panel.handle_event(pygame.event.Event(pygame.MOUSEBUTTONDOWN, button=1, pos=panel.detail_rect.center), org, w)
+        panel.handle_event(pygame.event.Event(pygame.MOUSEBUTTONDOWN, button=1, pos=panel.overview_rect.center), org, w)
         panel.draw(self.screen, org, w)
         self.assertEqual(panel.view, 'overview')
         self.assertEqual(len(panel.layouts), 2)

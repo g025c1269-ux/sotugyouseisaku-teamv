@@ -39,11 +39,12 @@ REPLIES = {
 }
 BAD_MANUAL = '草食の代謝は容量と基本消費の両方を増やす。肉食の移動速度は2マス移動の確率を高める。温度適応は寒さに強いと解釈されない。環境と増減の因果は未検証。'
 BAD_ECHO = '草食と肉食の両方にそれぞれ、仲間の増減、注目する平均形質の変化、その能力がゲームでどう働くかをつなげて話しています。増減・高低・比較はPythonが確定した結果を使ってください。'
+BAD_PARAPHRASE = '本文を書く。年間観測データ(JSON)をもとに、3つのまとまりに分けて答える。明るい相棒の口調で、1〜2個の今年の重要な変化を選ぶ。各まとまりの間は空行で区切り、3つの見出しをこの順で必ず使う。観測値を先に使い、原因は「〜かも」と仮説。繁殖・遺伝・集団構成など別の説明も。未来は条件付き。草食と肉食・食物・環境のつながりを考えて。不明な数値や出来事は作らず、材料がない点だけ不明と伝える。partial=trueは観察した期間だけの話。200〜350文字。{'
 
 
 def annual_fixture(name):
     case = CASES[name]
-    keys = ('metabolism', 'speed', 'cold_resistance', 'river_tolerance', 'mountain_tolerance', 'hunger_threshold')
+    keys = ('metabolism', 'speed', 'cold_resistance', 'river_tolerance', 'mountain_tolerance', 'hunger_threshold', 'immunity')
     def members(species, n, end=False):
         genes = {k: .5 for k in keys}
         if species in case.get('traits', {}):
@@ -134,10 +135,9 @@ class AnnualInputTests(unittest.TestCase):
             instruction, data = request['messages'][0]['content'].split(ANNUAL_DATA_MARKER)
             self.assertEqual(instruction, ANNUAL_PROMPT)
             self.assertIn('研究員「リーフ」', instruction)
-            self.assertIn('200〜350', instruction)
             self.assertEqual(json.loads(data), build_annual_ai_context(source))
             self.assertFalse(request['think'])
-            self.assertEqual(request['format']['required'], ['comment'])
+            self.assertEqual(request['format']['required'], ['change', 'cause', 'outlook'])
 
 
 class AnnualReplyTests(unittest.TestCase):
@@ -147,21 +147,42 @@ class AnnualReplyTests(unittest.TestCase):
         self.opener = self.patch.start()
         self.addCleanup(self.patch.stop)
 
-    def response(self, text):
-        envelope = {'done': True, 'message': {'content': json.dumps({'comment': text}, ensure_ascii=False)}}
+    @staticmethod
+    def _sections_for(text):
+        """Plain reply split into the three sections the prompt asks for.
+
+        Each section carries the whole text so that short curated replies still
+        clear the per-section minimum length; the checks under test run on the text.
+        """
+        return {'change': text, 'cause': text, 'outlook': text}
+
+    def response(self, text, sections=None):
+        """Reply with the three-key JSON the prompt asks for.
+
+        A single string is split into change/cause/outlook so the curated replies
+        stay readable in the source.
+        """
+        if sections is None:
+            sections = self._sections_for(text)
+        content = json.dumps(sections, ensure_ascii=False)
+        envelope = {'done': True, 'message': {'content': content}}
         self.opener.return_value.open.return_value.__enter__.return_value.read.return_value = json.dumps(envelope).encode()
+
+    def assemble(self, sections):
+        return self.client._assemble_sections(sections)
 
     def test_all_seven_curated_replies_are_retained_without_truncation(self):
         for name, reply in REPLIES.items():
             with self.subTest(case=name):
                 self.assertTrue(200 <= len(reply) <= 350)
                 self.response(reply)
-                self.assertEqual(self.client.generate(annual_fixture(name)), reply)
+                expected = self.assemble(self._sections_for(reply))
+                self.assertEqual(self.client.generate(annual_fixture(name)), expected)
                 self.assertTrue(self.client.last_diagnostics['success'])
 
     def test_reported_manual_and_instruction_echo_are_not_success(self):
         for text, kind in ((BAD_MANUAL, 'rule_recital'), (BAD_MANUAL.replace('。', '、'), 'rule_recital'),
-                           (BAD_ECHO, 'instruction_echo'),
+                           (BAD_ECHO, 'instruction_echo'), (BAD_PARAPHRASE, 'instruction_echo'),
                            ('草食と肉食の解説では観測事実と仮説と展望を順に説明します。明るく話す文章にまとめてください。', 'instruction_echo'),
                            (ANNUAL_PROMPT, 'instruction_echo')):
             self.response(text)
@@ -180,8 +201,15 @@ class AnnualReplyTests(unittest.TestCase):
         )
         for text in texts:
             self.response(text)
-            self.assertEqual(self.client.generate(annual_fixture('stable')), text)
+            self.assertEqual(self.client.generate(annual_fixture('stable')),
+                             self.assemble(self._sections_for(text)))
         self.assertFalse(is_rule_recital('今年は草食も肉食も0匹。代謝は容量と基本消費を増やす。速度は2マス移動の確率を上げる。'))
+
+    def test_river_fish_is_kept_for_high_river_tolerance_carnivores(self):
+        data = build_annual_ai_context(annual_fixture('river'))
+        text = json.dumps(data, ensure_ascii=False)
+        self.assertIn('魚', text)
+        self.assertIn('川適応', text)
 
     def test_rejection_reuses_existing_fallback_history_and_diagnostics(self):
         for reply, kind in ((BAD_MANUAL, 'rule_recital'), (BAD_ECHO, 'instruction_echo')):

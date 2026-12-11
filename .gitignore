@@ -6,5 +6,11 @@ experiment_results.csv
 experiment_comparison.png
 experiment_seasons.csv
 experiment_seasons.png
+experiment_disease.csv
+experiment_disease.png
 reports/
 saves/
+build/
+dist/
+data/commandcode_config.json
+data/model_comparison.json

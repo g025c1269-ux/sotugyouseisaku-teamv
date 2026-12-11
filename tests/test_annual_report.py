@@ -22,7 +22,7 @@ TEXT = '草食たちは年初より仲間が減ったけれど、平均の川適
 
 
 def world():
-    genes = {k: .5 for k in ('cold_resistance', 'speed', 'metabolism', 'hunger_threshold', 'river_tolerance', 'mountain_tolerance')}
+    genes = {k: .5 for k in ('cold_resistance', 'speed', 'metabolism', 'hunger_threshold', 'river_tolerance', 'mountain_tolerance', 'immunity')}
     return SimpleNamespace(generation=1, step_count=0, land_ratio=.7, food_grid=np.ones((2, 2), dtype=bool),
                            organisms=[Organism(0, 0, s, genes) for s in ('herbivore', 'carnivore')],
                            get_zone=lambda x, y: 'grassland')
