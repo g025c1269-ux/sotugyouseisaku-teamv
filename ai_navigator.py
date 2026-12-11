@@ -142,6 +142,19 @@ class AINavigatorView:
         text = font.render(label, True, (232, 242, 220) if enabled else (137, 158, 144))
         screen.blit(text, text.get_rect(center=rect.center))
 
+    def _scrollbar(self, screen, area, visible, total):
+        """Draw a thin track and thumb so the reader can see there is more text."""
+        import pygame
+        width = 6
+        track = pygame.Rect(area.right - width, area.top, width, area.height)
+        pygame.draw.rect(screen, (22, 44, 34), track, border_radius=3)
+        ratio = min(1.0, visible / total)
+        thumb_h = max(24, int(area.height * ratio))
+        span = area.height - thumb_h
+        offset = 0 if self.max_scroll <= 0 else int(span * (self.scroll / self.max_scroll))
+        thumb = pygame.Rect(track.x, track.y + offset, width, thumb_h)
+        pygame.draw.rect(screen, (126, 175, 134), thumb, border_radius=3)
+
     def draw(self, screen, panel):
         import pygame
         controller = self.controller
@@ -188,17 +201,20 @@ class AINavigatorView:
         panel._card(screen, y + 162, 344, title, '', '', (173, 209, 138))
         bubble = panel.layouts[-1][0]
         font = panel.small
-        lines = panel._wrap(text, font, bubble.width - 20)
+        scroll_w = 6
+        lines = panel._wrap(text, font, bubble.width - 20 - scroll_w - 4)
         line_height = font.get_height() + 4
         visible = max(1, (bubble.height - 18) // line_height)
         self.max_scroll = max(0, len(lines) - visible)
         self.scroll = min(self.scroll, self.max_scroll)
         clip = screen.get_clip()
-        screen.set_clip(bubble.inflate(-16, -16))
+        area = bubble.inflate(-16, -16)
+        screen.set_clip(area)
         for i, line in enumerate(lines[self.scroll:self.scroll + visible]):
             screen.blit(font.render(line, True, (231, 240, 226)), (bubble.x + 10, bubble.y + 9 + i * line_height))
         screen.set_clip(clip)
         if self.max_scroll:
+            self._scrollbar(screen, area, visible, len(lines))
             caption += ' / 吹き出し内はホイールでスクロール'
         for i, line in enumerate(panel._wrap(caption, panel.small, w - 24)[:2]):
             screen.blit(panel.small.render(line, True, (161, 190, 169)), (x + 12, y + 512 + i * 17))

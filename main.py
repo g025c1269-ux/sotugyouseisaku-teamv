@@ -61,6 +61,7 @@ TRAIT_FIELDS = [
     ("代謝",   "metabolism"),
     ("山耐性", "mountain_tolerance"),
     ("川耐性", "river_tolerance"),
+    ("免疫",   "immunity"),
 ]
 
 ZONE_NAMES_JA = {"grassland": "草原", "desert": "砂漠", "mountain": "山", "river": "川", "sea": "海"}
@@ -239,8 +240,8 @@ def _draw_legend(screen, pygame, small_font, x, y, renderer):
                  "白くてもこもこ=寒い気候向き"):
         label = small_font.render(text, True, (150, 155, 160))
         screen.blit(label, (x, y))
-        y += label.get_height() + 1
-    return y + 4
+        y += label.get_height()
+    return y + 2
 
 
 # --------------------------------------------------
@@ -301,20 +302,20 @@ def _draw_average_panel(screen, pygame, font, big_font, small_font, herbs, carns
     def avg(orgs, key):
         return float(np.mean([o.genes[key] for o in orgs])) if orgs else 0.0
 
-    bar_h = 6
+    bar_h = 5
 
     section = font.render("草食動物の平均形質", True, (100, 181, 246))
     screen.blit(section, (x, y))
     y += section.get_height() + 2
     for label, key in TRAIT_FIELDS:
-        y = _draw_bar(screen, pygame, small_font, x, y, bar_w, bar_h, avg(herbs, key), label, (66, 165, 245)) + 1
+        y = _draw_bar(screen, pygame, small_font, x, y, bar_w, bar_h, avg(herbs, key), label, (66, 165, 245))
 
-    y += 2
+    y += 1
     section = font.render("肉食動物の平均形質", True, (239, 83, 80))
     screen.blit(section, (x, y))
     y += section.get_height() + 2
     for label, key in TRAIT_FIELDS:
-        y = _draw_bar(screen, pygame, small_font, x, y, bar_w, bar_h, avg(carns, key), label, (239, 83, 80)) + 1
+        y = _draw_bar(screen, pygame, small_font, x, y, bar_w, bar_h, avg(carns, key), label, (239, 83, 80))
 
 
 # --------------------------------------------------
@@ -342,9 +343,9 @@ def _draw_selected_panel(screen, pygame, font, big_font, small_font, world, x, y
         y += surf.get_height() + 3
 
     y += 4
-    bar_h = 8
+    bar_h = 7
     for label, key in TRAIT_FIELDS:
-        y = _draw_bar(screen, pygame, small_font, x, y, bar_w, bar_h, org.genes[key], label, color) + 2
+        y = _draw_bar(screen, pygame, small_font, x, y, bar_w, bar_h, org.genes[key], label, color) + 1
 
     y += 4
     hint = small_font.render("N:観察ナビ / Tab:個体詳細 / 空白クリック:平均表示", True, (140, 140, 140))

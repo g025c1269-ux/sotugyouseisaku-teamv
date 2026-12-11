@@ -42,6 +42,7 @@ GRASSLAND_FOOD_RATE = 0.8   # 草原の食物出現率
 DESERT_FOOD_RATE    = 0.1   # 砂漠の食物出現率
 MOUNTAIN_FOOD_RATE  = 0.4   # 山の食物出現率
 RIVER_FOOD_RATE     = 0.6   # 川(川沿い)の食物出現率
+TERRAIN_CUSTOM      = None  # 観察モードの詳細設定で指定する地形割合 (Noneなら既定のランダム生成)
 
 DESERT_TEMP_PENALTY_MULTIPLIER = 1.3   # 砂漠は暑いので気温ペナルティを増幅
 CARNIVORE_ENERGY_FROM_FISH     = 5.0   # 肉食動物が川で魚を捕れたときのエネルギー(15だと魚で食いつなぎ増えすぎたため引き下げ)
@@ -62,6 +63,21 @@ GENE_MOUNTAIN_TOLERANCE_RANGE = [0.0, 1.0]
 
 MUTATION_RATE     = 0.05
 MUTATION_STRENGTH = 0.1
+
+# --- 病気 (伝染する感染症。DISEASE_ENABLED=False で完全に無効になる) ---
+# 感染した個体は潜伏期間を経て発症し、毎ステップ確率で死亡または回復する。
+# 免疫遺伝子が高いほど感染しにくい。免疫には維持コストがかかる (下の IMMUNITY_ENERGY_COST)。
+DISEASE_ENABLED          = True
+DISEASE_CONTACT_RADIUS   = 3      # 感染が届く距離 (マス)
+DISEASE_INFECTION_CHANCE = 0.010  # 感染者1匹・1ステップあたりの感染確率 (免疫0の個体)
+DISEASE_SPONTANEOUS_CHANCE = 0.00005  # 未感染の個体が環境から感染する確率/ステップ (流行のきっかけ)
+DISEASE_INCUBATION_STEPS = 30     # 感染してから発症するまでのステップ数
+DISEASE_DEATH_CHANCE     = 0.005  # 発症後、1ステップあたりの死亡確率
+DISEASE_RECOVERY_CHANCE  = 0.005  # 発症後、1ステップあたりの回復確率
+
+# --- 免疫 (感染症への抵抗力。高いほど感染しにくいが、維持にエネルギーがかかる) ---
+GENE_IMMUNITY_RANGE  = [0.0, 1.0]
+IMMUNITY_ENERGY_COST = 0.02       # 免疫1.0あたりの追加基礎消費/ステップ
 
 # --- 草食動物のエネルギー設定 ---
 HERBIVORE_INITIAL_ENERGY    = 50.0

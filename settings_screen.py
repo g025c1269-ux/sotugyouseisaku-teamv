@@ -10,6 +10,12 @@ import pygame
 import config
 import display_manager
 import save_load
+from advanced_settings import (
+    AdvancedSettingsModal,
+    clamp_advanced_value,
+    default_advanced_settings,
+    terrain_config_from_settings,
+)
 from explanation_settings import ExplanationSettings
 from title_screen import SIZE, _font
 from theme import color as C
@@ -29,15 +35,19 @@ INPUT_ONLY = {"herb", "carn"}
 
 
 def default_settings():
-    return {
-        "neuro": bool(config.USE_NEUROEVOLUTION),
+    dv = config.DEFAULT_VALUES
+    base = {
+        "neuro": bool(dv["USE_NEUROEVOLUTION"]),
         "rl": True,
         "seasons": True,
         "fixed_temp": 20,
-        "herb": int(config.INITIAL_HERBIVORES),
-        "carn": int(config.INITIAL_CARNIVORES),
+        "herb": int(dv["INITIAL_HERBIVORES"]),
+        "carn": int(dv["INITIAL_CARNIVORES"]),
+        "disease": bool(dv["DISEASE_ENABLED"]),
         "explanation_mode": "rule",
     }
+    base.update(default_advanced_settings())
+    return base
 
 
 def clamp_value(key, value):
@@ -47,22 +57,49 @@ def clamp_value(key, value):
 
 def apply_settings(s):
     """設定をconfigに反映する。World()を作る前に呼ぶこと (食料の出現数などはWorld生成時に計算されるため)。"""
+    dv = config.DEFAULT_VALUES
+    adv_defaults = default_advanced_settings()
+
+    def _adv(key):
+        return clamp_advanced_value(key, s.get(key, adv_defaults[key]))
+
     config.USE_NEUROEVOLUTION = bool(s["neuro"])
     rl_on = bool(s["neuro"]) and bool(s["rl"])          # NNがOFFなら強化学習も使わない
-    config.RL_LEARNING_RATE = _DEFAULT_RL_LEARNING_RATE if rl_on else 0.0
+    config.RL_LEARNING_RATE = float(_adv("rl_learning_rate")) if rl_on else 0.0
     config.SEASONS_ENABLED = bool(s["seasons"])
     if s["seasons"]:
-        config.TEMP_SUMMER = _DEFAULT_TEMP_SUMMER
-        config.TEMP_WINTER = _DEFAULT_TEMP_WINTER
-        config.SEASON_FOOD_MULT = copy.deepcopy(_DEFAULT_SEASON_FOOD_MULT)
-        config.TEMPERATURE = _DEFAULT_TEMPERATURE
+        ts = float(_adv("temp_summer"))
+        tw = float(_adv("temp_winter"))
+        if ts < tw:
+            ts = tw
+        config.TEMP_SUMMER = ts
+        config.TEMP_WINTER = tw
+        config.SEASON_FOOD_MULT = copy.deepcopy(dv["SEASON_FOOD_MULT"])
+        config.TEMPERATURE = float(dv["TEMPERATURE"])
     else:
         t = float(clamp_value("fixed_temp", s["fixed_temp"]))
         config.TEMP_SUMMER = config.TEMP_WINTER = t     # 両者が同じなら update_temperature は固定気温になる
         config.TEMPERATURE = t
-        config.SEASON_FOOD_MULT = {k: 1.0 for k in _DEFAULT_SEASON_FOOD_MULT}
+        config.SEASON_FOOD_MULT = {k: 1.0 for k in dv["SEASON_FOOD_MULT"]}
     config.INITIAL_HERBIVORES = clamp_value("herb", s["herb"])
     config.INITIAL_CARNIVORES = clamp_value("carn", s["carn"])
+
+    # 詳細設定（環境・進化・バランス・地形）
+    config.INITIAL_FOOD = int(_adv("initial_food"))
+    config.FOOD_SPAWN_COUNT = int(_adv("food_spawn_count"))
+    config.MUTATION_RATE = float(_adv("mutation_rate"))
+    config.MUTATION_STRENGTH = float(_adv("mutation_strength"))
+    config.MAX_AGE = int(_adv("max_age"))
+    config.HERBIVORE_ENERGY_FROM_FOOD = float(_adv("herb_food_energy"))
+    config.HERBIVORE_REPRODUCTION_ENERGY = float(_adv("herb_repro_energy"))
+    config.HERBIVORE_TEMP_PENALTY_COEF = float(_adv("herb_temp_penalty"))
+    config.CARNIVORE_ENERGY_FROM_PREY = float(_adv("carn_prey_energy"))
+    config.CARNIVORE_REPRODUCTION_ENERGY = float(_adv("carn_repro_energy"))
+    config.CARNIVORE_TEMP_PENALTY_COEF = float(_adv("carn_temp_penalty"))
+    config.DISEASE_ENABLED = bool(s.get("disease", dv["DISEASE_ENABLED"]))
+    config.DISEASE_INFECTION_CHANCE = float(_adv("disease_infection_chance"))
+    config.DISEASE_DEATH_CHANCE = float(_adv("disease_death_chance"))
+    config.TERRAIN_CUSTOM = terrain_config_from_settings(s)
 
 
 class SettingsScreen:
@@ -71,15 +108,17 @@ class SettingsScreen:
             ("seasons", "季節", "toggle"),
             ("fixed_temp", "固定気温 (℃)", "number"),
             ("herb", "初期の草食数", "number"),
-            ("carn", "初期の肉食数", "number")]
+            ("carn", "初期の肉食数", "number"),
+            ("disease", "病気（感染症）", "toggle")]
     BUTTONS = [("back", "戻る"), ("load", "ロード"), ("start", "開始")]
 
     def __init__(self, message=None):
         self.screen = display_manager.get_surface(SIZE)
         pygame.display.set_caption("ECOSYSTEM — 観察モードの設定")
-        self.fonts = {size: _font(size) for size in (14, 18, 22, 28)}
+        self.fonts = {size: _font(size) for size in (13, 14, 16, 17, 18, 20, 22, 28)}
         self.s = default_settings()
         self.explanation = ExplanationSettings(_font)
+        self.advanced = AdvancedSettingsModal(self.s, _font)
         self.message = message
         self.focus_id = ("row", "neuro")   # 今フォーカスしている項目 ("row"/"button", キー)
         self.editing = None             # 数値入力中の文字列 (入力中でなければNone)
@@ -91,21 +130,22 @@ class SettingsScreen:
     # ---------- レイアウト ----------
     def _layout(self):
         self.row_rects, self.toggle_rects, self.minus_rects, self.plus_rects, self.value_rects = {}, {}, {}, {}, {}
-        y = 104
+        y = 102
         for key, _, kind in self.ROWS:
-            self.row_rects[key] = pygame.Rect(190, y, 620, 52)
+            self.row_rects[key] = pygame.Rect(190, y, 620, 46)
             if kind == "toggle":
-                self.toggle_rects[key] = pygame.Rect(640, y + 8, 130, 36)
+                self.toggle_rects[key] = pygame.Rect(640, y + 6, 130, 34)
             else:
                 if key in INPUT_ONLY:
-                    self.value_rects[key] = pygame.Rect(600, y + 8, 184, 36)
+                    self.value_rects[key] = pygame.Rect(600, y + 6, 184, 34)
                 else:
-                    self.minus_rects[key] = pygame.Rect(600, y + 8, 36, 36)
-                    self.value_rects[key] = pygame.Rect(642, y + 8, 100, 36)
-                    self.plus_rects[key] = pygame.Rect(748, y + 8, 36, 36)
-            y += 58
+                    self.minus_rects[key] = pygame.Rect(600, y + 6, 36, 34)
+                    self.value_rects[key] = pygame.Rect(642, y + 6, 100, 34)
+                    self.plus_rects[key] = pygame.Rect(748, y + 6, 36, 34)
+            y += 51
         self.button_rects = {key: pygame.Rect(210 + i * 200 + i * 10, 500, 190, 52)
                              for i, (key, _) in enumerate(self.BUTTONS)}
+        self.advanced_button_rect = pygame.Rect(834, 38, 140, 38)
 
     # ---------- 状態 ----------
     def _enabled(self, key):
@@ -180,6 +220,11 @@ class SettingsScreen:
     # ---------- 入力 ----------
     def handle_event(self, event):
         self.explanation.poll()
+        if self.advanced.open:
+            if event.type == pygame.QUIT:
+                return ("quit", None)
+            self.advanced.handle_event(event)
+            return None
         if self.explanation.handle_event(event):
             self.keyboard = False
             self._commit()
@@ -204,6 +249,10 @@ class SettingsScreen:
 
     def _click(self, pos):
         self.keyboard = False
+        if self.advanced_button_rect.collidepoint(pos):
+            self._commit()
+            self.advanced.open_modal()
+            return None
         for key, rect in self.button_rects.items():
             if rect.collidepoint(pos) and self._button_enabled(key):
                 return self._activate_button(key)
@@ -326,21 +375,31 @@ class SettingsScreen:
                 pygame.draw.ellipse(self.screen, C("deco_a"), (x - 24, y - 30, 24, 12))
                 pygame.draw.ellipse(self.screen, C("deco_b"), (x, y - 48, 27, 13))
 
-    def _button(self, rect, label, enabled=True, active=False, selected=False):
+    def _button(self, rect, label, enabled=True, active=False, selected=False, font_size=22):
         if not enabled:
             fill, edge, color = C("disabled_fill"), C("disabled_edge"), C("disabled_text")
         else:
             fill = C("button_hover") if active else C("button")
             edge, color = (C("accent") if active or selected else C("button_edge")), C("text")
         pygame.draw.rect(self.screen, fill, rect, border_radius=9)
-        pygame.draw.rect(self.screen, edge, rect, 1, border_radius=9)
-        self._text(label, 22, center=rect.center, color=color)
+        pygame.draw.rect(self.screen, edge, rect, 2 if selected else 1, border_radius=9)
+        self._text(label, font_size, center=rect.center, color=color)
 
     def draw(self):
         self._background()
         self.explanation.draw(self.screen, self._focused() if self.keyboard else None)
         self._text("観察モードの設定", 28, center=(500, 56))
         self._text("開始する前に条件を選べます", 14, center=(500, 86), color=C("muted"))
+        adv_changed = self.advanced.has_changes()
+        adv_hover = (not self.keyboard) and (not self.advanced.open) and self.advanced_button_rect.collidepoint(self.mouse)
+        self._button(
+            self.advanced_button_rect,
+            "詳細設定 ●" if adv_changed else "詳細設定",
+            enabled=True,
+            active=adv_hover,
+            selected=adv_changed,
+            font_size=16,
+        )
         focus_kind, focus_key = self._focused()
         for key, label, kind in self.ROWS:
             rect = self.row_rects[key]
@@ -348,31 +407,32 @@ class SettingsScreen:
             focused = self.keyboard and focus_kind == "row" and focus_key == key
             pygame.draw.rect(self.screen, C("surface"), rect, border_radius=10)
             pygame.draw.rect(self.screen, C("accent") if focused else C("surface_edge"), rect, 2 if focused else 1, border_radius=10)
-            self._text(label, 18, topleft=(rect.x + 20, rect.y + 9), color=C("text") if enabled else C("disabled_text"))
+            self._text(label, 17, topleft=(rect.x + 18, rect.y + 6), color=C("text") if enabled else C("disabled_text"))
             hint = {"herb": "数値欄をクリックして入力し、Enterで確定 (10〜3000)",
                     "carn": "数値欄をクリックして入力し、Enterで確定 (0〜1000)",
                     "rl": "ニューロエボリューションがOFFのときは選べません",
                     "fixed_temp": "季節がOFFのときだけ入力できます (0〜40)",
-                    "seasons": "OFFにすると気温は固定で、季節の演出は出ません"}.get(key)
+                    "seasons": "OFFにすると気温は固定で、季節の演出は出ません",
+                    "disease": "OFFにすると感染症は発生しません（感染率・致死率は詳細設定）"}.get(key)
             if hint:
-                self._text(hint, 14, topleft=(rect.x + 20, rect.y + 31), color=C("muted") if enabled else C("disabled_text"))
+                self._text(hint, 13, topleft=(rect.x + 18, rect.y + 26), color=C("muted") if enabled else C("disabled_text"))
             if kind == "toggle":
                 on = self.s[key] and enabled
                 tr = self.toggle_rects[key]
                 active = enabled and tr.collidepoint(self.mouse) and not self.keyboard
-                self._button(tr, "ON" if on else "OFF", enabled, active, selected=on)
+                self._button(tr, "ON" if on else "OFF", enabled, active, selected=on, font_size=20)
             else:
                 for rects, sign in ((self.minus_rects, "−"), (self.plus_rects, "＋")):
                     if key not in rects:
                         continue
                     r = rects[key]
-                    self._button(r, sign, enabled, enabled and r.collidepoint(self.mouse) and not self.keyboard)
+                    self._button(r, sign, enabled, enabled and r.collidepoint(self.mouse) and not self.keyboard, font_size=20)
                 vr = self.value_rects[key]
                 editing = enabled and self.editing is not None and self._editing_key == key
                 pygame.draw.rect(self.screen, C("input") if enabled else C("disabled_fill"), vr, border_radius=7)
                 pygame.draw.rect(self.screen, C("accent") if editing else C("button_edge"), vr, 2 if editing else 1, border_radius=7)
                 shown = (self.editing or "") + ("|" if editing else "") if editing else str(self.s[key])
-                self._text(shown, 22, center=vr.center, color=C("text") if enabled else C("disabled_text"))
+                self._text(shown, 20, center=vr.center, color=C("text") if enabled else C("disabled_text"))
         for key, label in self.BUTTONS:
             rect = self.button_rects[key]
             enabled = self._button_enabled(key)
@@ -384,6 +444,8 @@ class SettingsScreen:
         if self.message:
             self._text(self.message, 18, center=(500, 584), color=C("error"))
         self._text("↑↓:項目 / ←→:変更 / Enter:決定・数値入力 / Esc:戻る", 14, center=(500, 474), color=C("muted"))
+        if self.advanced.open:
+            self.advanced.draw(self.screen)
 
 
 def show_settings_screen(message=None):

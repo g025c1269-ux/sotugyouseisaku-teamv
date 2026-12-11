@@ -1,11 +1,15 @@
 # =============================================
-# experiment.py — 気温を変えた自動比較実験
-# 複数の気温で実験を自動的に繰り返し実行し、結果をCSVと比較グラフに出力する
-# python experiment.py で実行する
+# experiment.py — 条件を変えた自動比較実験
+#   python experiment.py              : 気温を変えた比較 (既定)
+#   python experiment.py seasons      : 季節変化 vs 固定気温
+#   python experiment.py disease      : 病気なし vs あり (低代謝へのデメリット検証)
+#   python experiment.py disease 4 24 : シード4件・24世代で軽く確認
+# 結果はCSVと比較グラフに出力する
 # =============================================
 
 import os
 import csv
+import sys
 import numpy as np
 import matplotlib.pyplot as plt
 import japanize_matplotlib
@@ -331,9 +335,168 @@ def season_main():
     print(f"グラフを保存しました: {SEASON_GRAPH_PATH}")
 
 
+# =============================================
+# 病気の比較実験 (python experiment.py disease)
+# 同じシードで「病気なし／あり」を走らせ、低代謝へのデメリットを測る。
+# 条件を揃えるため、両条件でシードを共通にしている。
+# =============================================
+DISEASE_GENERATIONS = 60          # 5年 (1年 = 12世代)
+DISEASE_SEEDS       = 10
+DISEASE_SEED_BASE   = 20000
+DISEASE_CSV_PATH    = os.path.join(SCRIPT_DIR, "experiment_disease.csv")
+DISEASE_GRAPH_PATH  = os.path.join(SCRIPT_DIR, "experiment_disease.png")
+DISEASE_CONDITIONS  = (("病気なし", False), ("病気あり", True))
+DISEASE_COLORS      = {"病気なし": "#1565c0", "病気あり": "#c62828"}
+
+
+def run_disease_once(seed, disease_enabled, generations=DISEASE_GENERATIONS):
+    """1回分。np.random.seed を固定し、DISEASE_ENABLED だけを変えて走らせる。"""
+    np.random.seed(seed)
+    original = config.DISEASE_ENABLED
+    config.DISEASE_ENABLED = disease_enabled
+    try:
+        world = World()
+        extinct_at = None
+        for gen in range(generations):
+            world.run_generation()
+            h = world.history
+            if h["herbivore_count"][-1] == 0 or h["carnivore_count"][-1] == 0:
+                extinct_at = gen + 1
+                break
+        return world.history, extinct_at
+    finally:
+        config.DISEASE_ENABLED = original
+
+
+def _disease_worker(job):
+    """並列実行用 (モジュール先頭レベルの関数であること)。"""
+    condition, seed, generations = job
+    history, extinct_at = run_disease_once(seed, condition == "病気あり", generations)
+    return condition, seed, history, extinct_at
+
+
+def _series(history, key, generations, fill=0):
+    """世代ごとの値を長さ generations に揃える。
+
+    fill=0 は個体数 (絶滅後は0匹)。代謝など「不明」を表したい系列は fill=float("nan")。
+    """
+    values = list(history[key])
+    filled = values + [fill] * (generations - len(values))
+    return filled[:generations]
+
+
+def _mean_series(results, key, generations, fill=0):
+    """シード平均。NaN は「その世代の記録なし」として無視する。"""
+    if not results:
+        return np.zeros(generations)
+    with np.errstate(all="ignore"):
+        return np.nanmean([_series(h, key, generations, fill) for _, _, h, _ in results], axis=0)
+
+
+def disease_main(seeds=DISEASE_SEEDS, generations=DISEASE_GENERATIONS):
+    from concurrent.futures import ProcessPoolExecutor
+
+    print(f"\n=== 病気の比較: {seeds}シード x {generations}世代 ===")
+    print(f"感染: 半径{config.DISEASE_CONTACT_RADIUS}マス / "
+          f"感染者1匹あたり {config.DISEASE_INFECTION_CHANCE}/ステップ (免疫0) / "
+          f"潜伏 {config.DISEASE_INCUBATION_STEPS}ステップ / "
+          f"発症後 死亡{config.DISEASE_DEATH_CHANCE}・回復{config.DISEASE_RECOVERY_CHANCE} per step")
+    print(f"免疫: 維持コスト {config.IMMUNITY_ENERGY_COST}/ステップ (免疫1.0)")
+
+    # 同じシードを両条件で使う
+    jobs = [(name, DISEASE_SEED_BASE + i, generations)
+            for name, _ in DISEASE_CONDITIONS for i in range(seeds)]
+    workers = min(8, os.cpu_count() or 1)
+    with ProcessPoolExecutor(max_workers=workers) as pool:
+        rows = list(pool.map(_disease_worker, jobs))
+
+    results = {name: [r for r in rows if r[0] == name] for name, _ in DISEASE_CONDITIONS}
+    summary = {}
+    for name, _ in DISEASE_CONDITIONS:
+        group = results[name]
+        finals_h = [_series(h, "herbivore_count", generations)[-1] for _, _, h, _ in group]
+        finals_c = [_series(h, "carnivore_count", generations)[-1] for _, _, h, _ in group]
+        metab_h = [np.nanmean(_series(h, "herb_metabolism", generations)[-12:]) for _, _, h, _ in group]
+        metab_c = [np.nanmean(_series(h, "carn_metabolism", generations)[-12:]) for _, _, h, _ in group]
+        immune_h = [np.nanmean(_series(h, "herb_immunity", generations, float("nan"))[-12:]) for _, _, h, _ in group]
+        immune_c = [np.nanmean(_series(h, "carn_immunity", generations, float("nan"))[-12:]) for _, _, h, _ in group]
+        deaths_h = [np.nansum(_series(h, "herb_disease_deaths", generations)) for _, _, h, _ in group]
+        deaths_c = [np.nansum(_series(h, "carn_disease_deaths", generations)) for _, _, h, _ in group]
+        extinct = [a for _, _, _, a in group if a]
+        summary[name] = {"herb": np.mean(finals_h), "carn": np.mean(finals_c),
+                         "metab_h": np.nanmean(metab_h), "metab_c": np.nanmean(metab_c),
+                         "immune_h": np.nanmean(immune_h), "immune_c": np.nanmean(immune_c)}
+        print(f"\n--- {name} ---")
+        print(f"  最終 草食 平均 {np.mean(finals_h):7.1f} (最小 {min(finals_h)} / 最大 {max(finals_h)})")
+        print(f"  最終 肉食 平均 {np.mean(finals_c):7.1f} (最小 {min(finals_c)} / 最大 {max(finals_c)})")
+        print(f"  最後の1年の平均: 代謝 草食 {np.nanmean(metab_h):.3f} / 肉食 {np.nanmean(metab_c):.3f}"
+              f"  免疫 草食 {np.nanmean(immune_h):.3f} / 肉食 {np.nanmean(immune_c):.3f}")
+        print(f"  病気での死亡 (1回あたり平均): 草食 {np.mean(deaths_h):.0f} / 肉食 {np.mean(deaths_c):.0f}")
+        print(f"  途中絶滅: {len(extinct)}/{seeds}" + (f" (世代 {sorted(extinct)})" if extinct else ""))
+
+    a, b = summary["病気なし"], summary["病気あり"]
+    print("\n--- 病気の効果 (なし → あり) ---")
+    print(f"  草食: {a['herb']:.1f} → {b['herb']:.1f} ({b['herb'] - a['herb']:+.1f})")
+    print(f"  肉食: {a['carn']:.1f} → {b['carn']:.1f} ({b['carn'] - a['carn']:+.1f})")
+    print(f"  代謝 草食: {a['metab_h']:.3f} → {b['metab_h']:.3f} "
+          f"({b['metab_h'] - a['metab_h']:+.3f}、上がれば狙い通り)")
+    print(f"  代謝 肉食: {a['metab_c']:.3f} → {b['metab_c']:.3f} "
+          f"({b['metab_c'] - a['metab_c']:+.3f})")
+    print(f"  免疫 草食: {a['immune_h']:.3f} → {b['immune_h']:.3f} "
+          f"({b['immune_h'] - a['immune_h']:+.3f}、上がれば病気が効いている)")
+    print(f"  免疫 肉食: {a['immune_c']:.3f} → {b['immune_c']:.3f} "
+          f"({b['immune_c'] - a['immune_c']:+.3f})")
+
+    with open(DISEASE_CSV_PATH, "w", newline="", encoding="utf-8-sig") as f:
+        writer = csv.writer(f)
+        writer.writerow(["condition", "seed", "generation", "herbivore_count", "carnivore_count",
+                         "herb_metabolism", "carn_metabolism",
+                         "herb_immunity", "carn_immunity",
+                         "herb_disease_deaths", "carn_disease_deaths", "extinct_at"])
+        for name, _ in DISEASE_CONDITIONS:
+            for _, seed, history, extinct_at in results[name]:
+                for i in range(len(history["generation"])):
+                    writer.writerow([name, seed, history["generation"][i],
+                                     history["herbivore_count"][i], history["carnivore_count"][i],
+                                     _clean(history["herb_metabolism"][i]),
+                                     _clean(history["carn_metabolism"][i]),
+                                     _clean(history["herb_immunity"][i]),
+                                     _clean(history["carn_immunity"][i]),
+                                     history["herb_disease_deaths"][i],
+                                     history["carn_disease_deaths"][i], extinct_at or ""])
+    print(f"\nCSVを保存しました: {DISEASE_CSV_PATH}")
+
+    gens = np.arange(1, generations + 1)
+    fig, axes = plt.subplots(6, 1, figsize=(11, 22), sharex=True)
+    fig.suptitle(f"病気なし vs あり ({seeds}シード平均)", fontsize=14)
+    panels = (("herbivore_count", "草食動物の個体数", axes[0]),
+              ("carnivore_count", "肉食動物の個体数", axes[1]),
+              ("herb_immunity", "草食動物の免疫(平均)", axes[2]),
+              ("carn_immunity", "肉食動物の免疫(平均)", axes[3]),
+              ("herb_metabolism", "草食動物の代謝(平均)", axes[4]),
+              ("carn_metabolism", "肉食動物の代謝(平均)", axes[5]))
+    for name, _ in DISEASE_CONDITIONS:
+        for key, ylabel, ax in panels:
+            fill = 0 if key.endswith("_count") else float("nan")
+            ax.plot(gens, _mean_series(results[name], key, generations, fill),
+                    color=DISEASE_COLORS[name], label=name, linewidth=1.8)
+            ax.set_ylabel(ylabel)
+    for ax in axes:
+        ax.legend(fontsize=8)
+        ax.grid(alpha=0.3)
+    axes[-1].set_xlabel("世代")
+    plt.tight_layout()
+    plt.savefig(DISEASE_GRAPH_PATH, dpi=150, bbox_inches="tight")
+    print(f"比較グラフを保存しました: {DISEASE_GRAPH_PATH}")
+
+
 if __name__ == "__main__":
-    import sys
     if len(sys.argv) > 1 and sys.argv[1] == "seasons":
         season_main()
+    elif len(sys.argv) > 1 and sys.argv[1] == "disease":
+        # 任意: python experiment.py disease [シード数] [世代数]
+        seeds = int(sys.argv[2]) if len(sys.argv) > 2 else DISEASE_SEEDS
+        gens = int(sys.argv[3]) if len(sys.argv) > 3 else DISEASE_GENERATIONS
+        disease_main(seeds, gens)
     else:
         main()

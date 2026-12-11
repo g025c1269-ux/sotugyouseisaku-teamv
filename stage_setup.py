@@ -36,14 +36,29 @@ GENE_RANGE_KEYS = {
     "metabolism": "GENE_METABOLISM_RANGE",
     "river_tolerance": "GENE_RIVER_TOLERANCE_RANGE",
     "mountain_tolerance": "GENE_MOUNTAIN_TOLERANCE_RANGE",
+    "immunity": "GENE_IMMUNITY_RANGE",
 }
-# build_worldが書き換える可能性のあるconfigの値。ステージごとに、config.pyの既定値から作り直す
-MANAGED_KEYS = (
+# 旧プリセットとの後方互換チェックに使う必須キー (初期バージョンから保存されていた16項目)
+REQUIRED_PRESET_KEYS = (
     "INITIAL_HERBIVORES", "INITIAL_CARNIVORES", "INITIAL_FOOD",
     "SEASON_FOOD_MULT", "SEASONS_ENABLED", "TEMP_SUMMER", "TEMP_WINTER", "TEMPERATURE",
     "USE_NEUROEVOLUTION", "RL_LEARNING_RATE",
     "GENE_COLD_RESISTANCE_RANGE", "GENE_SPEED_RANGE", "GENE_HUNGER_THRESHOLD_RANGE",
     "GENE_METABOLISM_RANGE", "GENE_RIVER_TOLERANCE_RANGE", "GENE_MOUNTAIN_TOLERANCE_RANGE",
+)
+# build_worldが書き換える可能性のあるconfigの値。ステージごとに、config.pyの既定値から作り直す
+MANAGED_KEYS = (
+    "INITIAL_HERBIVORES", "INITIAL_CARNIVORES", "INITIAL_FOOD", "FOOD_SPAWN_COUNT",
+    "SEASON_FOOD_MULT", "SEASONS_ENABLED", "TEMP_SUMMER", "TEMP_WINTER", "TEMPERATURE",
+    "USE_NEUROEVOLUTION", "RL_LEARNING_RATE",
+    "MUTATION_RATE", "MUTATION_STRENGTH", "MAX_AGE",
+    "HERBIVORE_ENERGY_FROM_FOOD", "HERBIVORE_REPRODUCTION_ENERGY", "HERBIVORE_TEMP_PENALTY_COEF",
+    "CARNIVORE_ENERGY_FROM_PREY", "CARNIVORE_REPRODUCTION_ENERGY", "CARNIVORE_TEMP_PENALTY_COEF",
+    "DISEASE_ENABLED", "DISEASE_INFECTION_CHANCE", "DISEASE_DEATH_CHANCE",
+    "TERRAIN_CUSTOM",
+    "GENE_COLD_RESISTANCE_RANGE", "GENE_SPEED_RANGE", "GENE_HUNGER_THRESHOLD_RANGE",
+    "GENE_METABOLISM_RANGE", "GENE_RIVER_TOLERANCE_RANGE", "GENE_MOUNTAIN_TOLERANCE_RANGE",
+    "GENE_IMMUNITY_RANGE",
 )
 
 PRESET_VERSION = 1     # プリセットファイルの形式のバージョン (保存する中身を変えたら上げる)
@@ -178,14 +193,19 @@ def _load_preset(stage):
         if not isinstance(state, dict) or state.get("version") != PRESET_VERSION:
             raise ValueError("形式のバージョンが違います")
         saved_config, world = state["config"], state["world"]
-        if not all(key in saved_config for key in MANAGED_KEYS) or not hasattr(world, "organisms"):
+        if not isinstance(saved_config, dict) or not all(key in saved_config for key in REQUIRED_PRESET_KEYS) or not hasattr(world, "organisms"):
             raise ValueError("内容が不完全です")
     except Exception as e:
         print(f"[stage_setup] プリセット {path} を読めません ({type(e).__name__}: {e})。"
               f"シードから世界を作り直します (時間がかかります)", file=sys.stderr)
         return None
-    for key in MANAGED_KEYS:                 # 問題なければ、最後にまとめて反映する
-        setattr(config, key, copy.deepcopy(saved_config[key]))
+    default = _pristine_config()
+    for key in MANAGED_KEYS:                 # 問題なければ、最後にまとめて反映する (旧プリセットにないキーは既定値へ)
+        if key in saved_config:
+            setattr(config, key, copy.deepcopy(saved_config[key]))
+        else:
+            setattr(config, key, copy.deepcopy(getattr(default, key)))
+    world_module.migrate_world(world)        # 古いプリセット (免疫遺伝子なし) を現在の形式に合わせる
     np.random.seed(None)                     # 読み込んだあとの乱数は、毎回ランダム
     return world
 

@@ -15,6 +15,7 @@ GENE_TRAITS = (
     ('metabolism', '代謝'),
     ('river_tolerance', '川耐性'),
     ('mountain_tolerance', '山耐性'),
+    ('immunity', '免疫'),
 )
 GENE_SPECIES = (
     ('herb', '草食たち', (171, 219, 143)),

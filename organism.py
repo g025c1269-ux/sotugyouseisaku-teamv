@@ -96,6 +96,7 @@ class Organism:
                 "metabolism":         np.random.uniform(*config.GENE_METABOLISM_RANGE),
                 "river_tolerance":    np.random.uniform(*config.GENE_RIVER_TOLERANCE_RANGE),
                 "mountain_tolerance": np.random.uniform(*config.GENE_MOUNTAIN_TOLERANCE_RANGE),
+                "immunity":           np.random.uniform(*config.GENE_IMMUNITY_RANGE),
             }
         else:
             self.genes = genes.copy()
@@ -124,6 +125,10 @@ class Organism:
         self._ate_prey   = False
         self._reproduced = False
 
+        # 病気: 感染中かどうかと、感染してからのステップ数 (潜伏期間の計測用)
+        self.infected = False
+        self.illness_steps = 0
+
     # --------------------------------------------------
     # 行動メインループ
     # --------------------------------------------------
@@ -149,14 +154,21 @@ class Organism:
         # 基本コスト (じっとしていても消費する分) にはmetabolismのみが影響する。
         # 移動コストはspeedのみが影響する (_move_energy_cost / _movement_steps側で計算)
         base_metabolism = 0.5 + self.genes["metabolism"]
+        immunity_cost = self.genes["immunity"] * config.IMMUNITY_ENERGY_COST   # 免疫の維持コスト
         if self.org_type == "herbivore":
-            base_cost = config.HERBIVORE_BASE_ENERGY_COST * base_metabolism
+            base_cost = config.HERBIVORE_BASE_ENERGY_COST * base_metabolism + immunity_cost
         else:
-            base_cost = config.CARNIVORE_BASE_ENERGY_COST * base_metabolism
+            base_cost = config.CARNIVORE_BASE_ENERGY_COST * base_metabolism + immunity_cost
         self.energy -= (base_cost + temp_penalty)
 
         if self.energy <= 0:
             self.alive = False
+            return False
+
+        # 病気 (伝染): 免疫が高いほど感染しにくい。発症後は毎ステップ確率で死亡・回復する。
+        if config.DISEASE_ENABLED and self._update_disease(world):
+            self.alive = False
+            self.energy = 0.0
             return False
 
         # 肉食動物は川にいると魚を捕れる (river_toleranceが0.8以上の個体だけ)
@@ -169,6 +181,33 @@ class Organism:
                     self.max_energy
                 )
         return True
+
+    # --------------------------------------------------
+    # 病気の進行 (1ステップ分)。このステップで死亡するなら True
+    # --------------------------------------------------
+    def _update_disease(self, world):
+        if self.infected:
+            self.illness_steps += 1
+            if self.illness_steps < config.DISEASE_INCUBATION_STEPS:
+                return False                                  # 潜伏中はまだ死なない
+            roll = np.random.random()
+            if roll < config.DISEASE_DEATH_CHANCE:
+                world.disease_deaths[self.org_type] += 1     # 死因の記録
+                return True
+            if roll < config.DISEASE_DEATH_CHANCE + config.DISEASE_RECOVERY_CHANCE:
+                self.infected = False                         # 回復
+                self.illness_steps = 0
+            return False
+        # 未感染: 周囲の感染者から感染する。免疫が高いほど感染しにくい。
+        # 加えて、感染者が0匹でも環境から稀に感染する (流行のきっかけ)。
+        infected_near = world.count_infected_near(self.x, self.y, config.DISEASE_CONTACT_RADIUS)
+        per_contact = config.DISEASE_INFECTION_CHANCE * (1.0 - self.genes["immunity"])
+        p_contact = 1.0 - (1.0 - per_contact) ** infected_near if infected_near > 0 else 0.0
+        p_env = config.DISEASE_SPONTANEOUS_CHANCE * (1.0 - self.genes["immunity"])
+        if np.random.random() < 1.0 - (1.0 - p_contact) * (1.0 - p_env):
+            self.infected = True
+            self.illness_steps = 0
+        return False
 
     # --------------------------------------------------
     # 気温ペナルティ (砂漠にいると係数が1.3倍になる)

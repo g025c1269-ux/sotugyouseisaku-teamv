@@ -3,6 +3,7 @@
 保存するもの: World・反映済みの設定値(config)・乱数の状態(np.random / random)・世代内ステップなど。
 注意: 保存はpickle形式なので、自分で作ったセーブファイル以外は読み込まないこと。
 """
+import copy
 import os
 import pickle
 import random
@@ -12,16 +13,27 @@ import numpy as np
 
 import app_paths
 import config
+import world as world_module
 
 SAVE_DIR = app_paths.saves_dir()
 SAVE_PATH = SAVE_DIR / "savegame.pkl"
 SAVE_VERSION = 1
 
-# セーブ/ロード時にまとめて保存・復元するconfigの値 (設定画面の項目と、そこから決まる気温など)
-CONFIG_KEYS = (
+# 旧セーブとの後方互換チェックに使う必須キー (初期バージョンから保存されていた項目)
+REQUIRED_CONFIG_KEYS = (
     "USE_NEUROEVOLUTION", "RL_LEARNING_RATE", "SEASONS_ENABLED",
     "TEMP_SUMMER", "TEMP_WINTER", "TEMPERATURE", "SEASON_FOOD_MULT",
     "INITIAL_HERBIVORES", "INITIAL_CARNIVORES",
+)
+
+# セーブ/ロード時にまとめて保存・復元するconfigの値 (設定画面・詳細設定の項目と、そこから決まる気温など)
+CONFIG_KEYS = REQUIRED_CONFIG_KEYS + (
+    "INITIAL_FOOD", "FOOD_SPAWN_COUNT",
+    "MUTATION_RATE", "MUTATION_STRENGTH", "MAX_AGE",
+    "HERBIVORE_ENERGY_FROM_FOOD", "HERBIVORE_REPRODUCTION_ENERGY", "HERBIVORE_TEMP_PENALTY_COEF",
+    "CARNIVORE_ENERGY_FROM_PREY", "CARNIVORE_REPRODUCTION_ENERGY", "CARNIVORE_TEMP_PENALTY_COEF",
+    "DISEASE_ENABLED", "DISEASE_INFECTION_CHANCE", "DISEASE_DEATH_CHANCE",
+    "TERRAIN_CUSTOM",
 )
 
 
@@ -67,7 +79,7 @@ def load_game():
             raise LoadError("セーブデータの形式が古い(または新しい)ため読み込めません")
         saved_config = state["config"]
         world = state["world"]
-        if not all(k in saved_config for k in CONFIG_KEYS) or not hasattr(world, "organisms"):
+        if not isinstance(saved_config, dict) or not all(k in saved_config for k in REQUIRED_CONFIG_KEYS) or not hasattr(world, "organisms"):
             raise LoadError("セーブデータの内容が不完全なため読み込めません")
         resume = {"world": world, "step_in_gen": int(state["step_in_gen"]),
                   "extinct": bool(state["extinct"]), "done": bool(state["done"])}
@@ -76,9 +88,16 @@ def load_game():
         raise
     except Exception:
         raise LoadError("セーブデータの内容が不完全なため読み込めません")
-    # ここまで問題なければ、configと乱数の状態を反映する (途中で失敗して中途半端に反映しないよう最後にまとめて)
+    # ここまで問題なければ、configと乱数の状態を反映する (旧セーブにない詳細設定キーは既定値へ戻す)
+    for k in CONFIG_KEYS:
+        if k in saved_config:
+            setattr(config, k, copy.deepcopy(saved_config[k]))
+        elif k in config.DEFAULT_VALUES:
+            setattr(config, k, copy.deepcopy(config.DEFAULT_VALUES[k]))
     for k, v in saved_config.items():
-        setattr(config, k, v)
+        if k not in CONFIG_KEYS:
+            setattr(config, k, copy.deepcopy(v))
     np.random.set_state(np_state)
     random.setstate(py_state)
+    world_module.migrate_world(world)        # 古いセーブ (免疫遺伝子なし) を現在の形式に合わせる
     return resume

@@ -11,9 +11,10 @@ TRAIT_REFERENCES = {
     'metabolism': '低下すると基本消費と容量がともに小さくなる。食料が減る場面では消費を抑える方向だが、低代謝の個体が生き残った証拠ではない。',
     'speed': '高いほど2マス移動の確率が増え、移動消費も増える。狩りや逃走の成否は速度だけでは決まらない。',
     'cold_resistance': '適温は遺伝子値×40℃。現在気温とのずれで消費が増える。高いほど寒さに強い、ではない。',
-    'river_tolerance': '低下すると川での移動消費が増える。実際に川を通ったか、魚を捕ったかは未取得。',
+    'river_tolerance': '低下すると川での移動消費が増える。高い肉食は川で魚を捕って蓄えを得られる。実際に川を通ったか、魚を捕ったかは未取得。',
     'mountain_tolerance': '高まると山での移動消費を抑えやすい。実際の移動地形は未取得なので、山を使う場合の影響として考える。',
     'hunger_threshold': 'ルール方式で充足時の繁殖選択の重みに使う。NN方式では未使用。',
+    'immunity': '高いほど感染症にかかりにくいが、維持にエネルギーを使う。病気がいない年はコストだけかかる。',
 }
 
 
@@ -72,7 +73,7 @@ def build_annual_ai_context(context):
     if temperature['delta'] or (temperature['observed_min'] is not None
                                 and temperature['observed_min'] != temperature['observed_max']):
         references['cold_resistance'] = TRAIT_REFERENCES['cold_resistance']
-    references['food_chain'] = '草食は食物を食べ、肉食は草食を捕食して蓄えを得る。肉食には川での魚捕りもあり、草食数だけで餓死を断定できない。'
+    references['food_chain'] = '草食は食物を食べ、肉食は草食を捕食して蓄えを得る。川適応の高い肉食は川で魚も捕れる。草食数だけで餓死を断定できない。'
 
     return {
         'target': 'annual', 'year': context.get('year'), 'partial': context.get('partial'),
@@ -86,7 +87,7 @@ def build_annual_ai_context(context):
         'limits': [
             '平均の変化から個々の死亡・繁殖・遺伝の原因は確定できない。',
             'gap_of_means_cは平均適温と気温の差で、個体ごとの消耗の平均ではない。',
-            '食物は存在するマス数の開始/終了比較で、年内の摂食量ではない。',
+            '食物は存在するマスの開始/終了比較で、年内の摂食量ではない。',
             '災害、捕食成功数、移動地形は未取得。年末0匹の種の自然な復活は仮定しない。',
         ],
     }
