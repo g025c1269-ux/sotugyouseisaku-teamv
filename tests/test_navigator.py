@@ -136,7 +136,7 @@ class NavigatorLayoutTests(unittest.TestCase):
     def test_keys_and_wheel_do_not_steal_map_controls(self):
         from unittest.mock import patch
         pg = self.pg
-        self.assertFalse(self.panel.handle_event(pg.event.Event(pg.KEYDOWN, key=pg.K_d), None))
+        self.assertFalse(self.panel.handle_event(pg.event.Event(pg.KEYDOWN, key=pg.K_a), None))
         self.assertFalse(self.panel.handle_event(pg.event.Event(pg.KEYDOWN, key=pg.K_v), None))
         self.assertFalse(self.panel.handle_event(pg.event.Event(pg.KEYDOWN, key=pg.K_e), None))
         event = pg.event.Event(pg.MOUSEWHEEL, y=1, x=0)
@@ -173,7 +173,7 @@ class NavigatorLayoutTests(unittest.TestCase):
         panel.open = True
         self.assertIsNone(panel.ai)
         self.assertIsNone(panel.ai_rect)
-        tab_rects = [panel.overview_rect, panel.genes_rect, panel.detail_rect]
+        tab_rects = [panel.overview_rect, panel.genes_rect, panel.deaths_rect, panel.detail_rect]
         # Disjoint and inside panel, never colliding with close_rect
         for i, r in enumerate(tab_rects):
             self.assertTrue(panel.rect.contains(r))
@@ -189,10 +189,19 @@ class NavigatorLayoutTests(unittest.TestCase):
         click(panel.detail_rect.center, org=None)
         self.assertEqual(panel.view, 'overview')
 
-        # Switch overview -> genes -> overview
+        # Switch overview -> genes -> deaths -> overview
         click(panel.genes_rect.center, org=None)
         self.assertEqual(panel.view, 'genes')
+        click(panel.deaths_rect.center, org=None)
+        self.assertEqual(panel.view, 'deaths')
+        panel.draw(self.screen, None, self.world)
         click(panel.overview_rect.center, org=None)
+        self.assertEqual(panel.view, 'overview')
+
+        # D key toggles deaths tab and returns to previous view
+        self.assertTrue(panel.handle_event(pg.event.Event(pg.KEYDOWN, key=pg.K_d), None, self.world))
+        self.assertEqual(panel.view, 'deaths')
+        self.assertTrue(panel.handle_event(pg.event.Event(pg.KEYDOWN, key=pg.K_d), None, self.world))
         self.assertEqual(panel.view, 'overview')
 
         # Clicking old AI-button area does not enter 'ai' view in normal mode
@@ -213,7 +222,7 @@ class NavigatorLayoutTests(unittest.TestCase):
         self.assertIsNotNone(panel.ai)
         self.assertIsNotNone(panel.ai_rect)
         self.assertFalse(hasattr(panel.ai, 'tabs'))
-        tab_rects = [panel.ai_rect, panel.overview_rect, panel.genes_rect, panel.detail_rect]
+        tab_rects = [panel.ai_rect, panel.overview_rect, panel.genes_rect, panel.deaths_rect, panel.detail_rect]
         for i, r in enumerate(tab_rects):
             self.assertTrue(panel.rect.contains(r))
             self.assertFalse(r.colliderect(panel.close_rect))
@@ -241,15 +250,19 @@ class NavigatorLayoutTests(unittest.TestCase):
         # Tab returns to overview
         panel.handle_event(pg.event.Event(pg.KEYDOWN, key=pg.K_TAB), org, self.world)
         self.assertEqual(panel.view, 'overview')
-        # Switch to ai, press G -> genes, press G again -> returns to ai
+        # Switch to ai, press G -> genes, press G again -> returns to ai; D -> deaths -> ai
         click(panel.ai_rect)
         self.assertEqual(panel.view, 'ai')
         panel.handle_event(pg.event.Event(pg.KEYDOWN, key=pg.K_g), org, self.world)
         self.assertEqual(panel.view, 'genes')
         panel.handle_event(pg.event.Event(pg.KEYDOWN, key=pg.K_g), org, self.world)
         self.assertEqual(panel.view, 'ai')
-        # Draw all 3 shared-header views without error
-        for view_name in ('ai', 'overview', 'genes'):
+        panel.handle_event(pg.event.Event(pg.KEYDOWN, key=pg.K_d), org, self.world)
+        self.assertEqual(panel.view, 'deaths')
+        panel.handle_event(pg.event.Event(pg.KEYDOWN, key=pg.K_d), org, self.world)
+        self.assertEqual(panel.view, 'ai')
+        # Draw all 4 shared-header views without error
+        for view_name in ('ai', 'overview', 'genes', 'deaths'):
             panel.view = view_name
             panel.draw(self.screen, org, self.world)
         panel.close()

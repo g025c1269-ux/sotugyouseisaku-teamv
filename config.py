@@ -97,6 +97,19 @@ CARNIVORE_MOVE_ENERGY_COST  = 0.25
 CARNIVORE_REPRODUCTION_ENERGY = 95.0  # 繁殖の閾値(増えすぎて草食を狩り尽くさない程度に調整)
 CARNIVORE_REPRODUCTION_COST   = 65.0
 
+# --- 捕食の成功率 ---
+# 肉食動物が獲物に隣接したときの捕獲判定。
+#   成功率 = 基本成功率 + 速度差係数 * (肉食のspeed - 草食のspeed)
+# speed遺伝子の範囲は0.2〜0.8なので、速度差は -0.6〜+0.6 程度。
+# 成功率は MIN〜MAX にクリップする (必ず成功/失敗の余地を残す)。
+# 失敗した獲物は逃げ切り、捕食者は HUNT_COOLDOWN_STEPS の間は再挑戦できない。
+CARNIVORE_CAPTURE_BASE_SUCCESS = 0.70   # 速度差ゼロのときの基本成功率
+CARNIVORE_CAPTURE_SPEED_COEF   = 0.50   # 速度差1.0あたり成功率が動く幅
+CARNIVORE_CAPTURE_MIN_SUCCESS  = 0.05   # 成功率の下限
+CARNIVORE_CAPTURE_MAX_SUCCESS  = 0.95   # 成功率の上限
+HUNT_COOLDOWN_STEPS            = 3      # 捕獲失敗後、次の挑戦までのステップ数
+HUNT_ESCAPE_DISTANCE           = 2      # 逃げ切り時に獲物が捕食者から離れるマス数
+
 # --- シミュレーション設定 ---
 MAX_STEPS_PER_GEN = 200     # 1世代あたりの最大ステップ数
 MAX_GENERATIONS   = 100

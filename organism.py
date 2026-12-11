@@ -129,6 +129,9 @@ class Organism:
         self.infected = False
         self.illness_steps = 0
 
+        # 捕獲に失敗したあと、再挑戦できるようになるまでのステップ数
+        self._hunt_cooldown = 0
+
     # --------------------------------------------------
     # 行動メインループ
     # --------------------------------------------------
@@ -148,7 +151,13 @@ class Organism:
         self.age += 1
         if self.age > config.MAX_AGE:
             self.alive = False
+            if hasattr(world, "record_death"):
+                world.record_death(self.org_type, "age")
             return False
+
+        # 捕獲失敗のクールダウンを1ステップ進める
+        if getattr(self, "_hunt_cooldown", 0) > 0:
+            self._hunt_cooldown -= 1
 
         temp_penalty = self._calc_temp_penalty(world)
         # 基本コスト (じっとしていても消費する分) にはmetabolismのみが影響する。
@@ -163,6 +172,8 @@ class Organism:
 
         if self.energy <= 0:
             self.alive = False
+            if hasattr(world, "record_death"):
+                world.record_death(self.org_type, "starvation")
             return False
 
         # 病気 (伝染): 免疫が高いほど感染しにくい。発症後は毎ステップ確率で死亡・回復する。
@@ -192,7 +203,10 @@ class Organism:
                 return False                                  # 潜伏中はまだ死なない
             roll = np.random.random()
             if roll < config.DISEASE_DEATH_CHANCE:
-                world.disease_deaths[self.org_type] += 1     # 死因の記録
+                if hasattr(world, "record_death"):
+                    world.record_death(self.org_type, "disease")
+                else:
+                    world.disease_deaths[self.org_type] += 1
                 return True
             if roll < config.DISEASE_DEATH_CHANCE + config.DISEASE_RECOVERY_CHANCE:
                 self.infected = False                         # 回復
@@ -336,6 +350,50 @@ class Organism:
         return "idle", None
 
     # --------------------------------------------------
+    # 捕獲判定 (基本成功率 + 速度差)。成功なら獲物を倒してエネルギーを得る。
+    # 失敗したら獲物は逃げ切り、捕食者は一定ステップ再挑戦できない。
+    # --------------------------------------------------
+    def _try_capture(self, prey, world):
+        if prey is None or not prey.alive:
+            return False
+        if getattr(self, "_hunt_cooldown", 0) > 0:
+            return False
+        chance = (config.CARNIVORE_CAPTURE_BASE_SUCCESS
+                  + config.CARNIVORE_CAPTURE_SPEED_COEF
+                  * (self.genes["speed"] - prey.genes["speed"]))
+        chance = max(config.CARNIVORE_CAPTURE_MIN_SUCCESS,
+                     min(config.CARNIVORE_CAPTURE_MAX_SUCCESS, chance))
+        world.hunt_attempts = getattr(world, "hunt_attempts", 0) + 1
+        if np.random.random() < chance:
+            prey.alive = False
+            if hasattr(world, "record_death"):
+                world.record_death(prey.org_type, "predation")
+            self.energy = min(self.energy + config.CARNIVORE_ENERGY_FROM_PREY, self.max_energy)
+            self._ate_prey = True
+            world.hunt_successes = getattr(world, "hunt_successes", 0) + 1
+            return True
+        self._escape_prey(prey, world)
+        self._hunt_cooldown = config.HUNT_COOLDOWN_STEPS
+        return False
+
+    # --------------------------------------------------
+    # 捕獲に失敗した獲物を、捕食者から離れる方向へ逃がす
+    # --------------------------------------------------
+    def _escape_prey(self, prey, world):
+        for _ in range(config.HUNT_ESCAPE_DISTANCE):
+            dx = 0 if prey.x == self.x else (1 if prey.x > self.x else -1)
+            dy = 0 if prey.y == self.y else (1 if prey.y > self.y else -1)
+            if dx != 0 and dy != 0 and np.random.random() < 0.5:
+                if np.random.random() < 0.5:
+                    dx = 0
+                else:
+                    dy = 0
+            if dx == 0 and dy == 0:
+                dx, dy = NN_MOVES[np.random.randint(len(NN_MOVES))]
+            if not prey._step(world, dx, dy):
+                break
+
+    # --------------------------------------------------
     # 行動の実行
     # --------------------------------------------------
     def _execute_action(self, action, target, world):
@@ -370,13 +428,9 @@ class Organism:
         elif action == "hunt":
             if target and target.alive:
                 self._move_toward(target.x, target.y, world)
-                # 隣接マス(距離1以内)に入ったら捕食
+                # 隣接マス(距離1以内)に入ったら捕獲判定 (基本成功率 + 速度差)
                 if abs(self.x - target.x) + abs(self.y - target.y) <= 1:
-                    target.alive = False
-                    self.energy = min(
-                        self.energy + config.CARNIVORE_ENERGY_FROM_PREY,
-                        self.max_energy
-                    )
+                    self._try_capture(target, world)
 
         elif action == "move_random":
             steps = self._movement_steps()
@@ -406,9 +460,7 @@ class Organism:
             else:
                 prey = world.get_nearest_herbivore(self.x, self.y, radius=1)
                 if prey and prey.alive:
-                    prey.alive = False
-                    self.energy = min(self.energy + config.CARNIVORE_ENERGY_FROM_PREY, self.max_energy)
-                    self._ate_prey = True
+                    self._try_capture(prey, world)
 
         elif action == "reproduce":
             world.spawn_offspring(self)

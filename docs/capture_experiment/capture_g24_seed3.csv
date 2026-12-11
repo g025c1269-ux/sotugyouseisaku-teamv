@@ -1,0 +1,7 @@
+﻿condition,base,speed_coef,seed,generations_run,herb_final,carn_final,extinct_gen,extinct_species,hunt_attempts,hunt_successes,hunt_rate_overall,hunt_rate_gen_mean,herb_speed_final,carn_speed_final
+base0.7,0.7,0.5,3,24,567,117,,,47864,36252,0.7574,0.7564,0.5213,0.7952
+base0.8,0.8,0.5,3,24,620,39,,,41176,35936,0.8727,0.8755,0.4404,0.8521
+always(旧仕様),1.0,0.0,3,24,743,76,,,41297,41297,1.0000,1.0000,0.1938,0.6632
+base0.6,0.6,0.5,3,24,659,44,,,45454,29580,0.6508,0.6573,0.5277,0.8060
+base0.5,0.5,0.5,3,24,433,129,,,49292,30541,0.6196,0.6197,0.4168,0.9202
+base0.7_coef0,0.7,0.0,3,24,741,17,,,48222,33681,0.6985,0.6981,0.2870,0.7702

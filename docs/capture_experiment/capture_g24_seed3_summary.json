@@ -1,0 +1,1116 @@
+{
+  "generations": 24,
+  "seeds": [
+    3
+  ],
+  "conditions": [
+    [
+      "always(旧仕様)",
+      1.0,
+      0.0,
+      1.0,
+      1.0
+    ],
+    [
+      "base0.8",
+      0.8,
+      0.5,
+      0.05,
+      0.95
+    ],
+    [
+      "base0.7",
+      0.7,
+      0.5,
+      0.05,
+      0.95
+    ],
+    [
+      "base0.6",
+      0.6,
+      0.5,
+      0.05,
+      0.95
+    ],
+    [
+      "base0.5",
+      0.5,
+      0.5,
+      0.05,
+      0.95
+    ],
+    [
+      "base0.7_coef0",
+      0.7,
+      0.0,
+      0.05,
+      0.95
+    ]
+  ],
+  "summary": [
+    {
+      "label": "always(旧仕様)",
+      "base": 1.0,
+      "speed_coef": 0.0,
+      "runs": 1,
+      "extinctions": 0,
+      "extinct_gens": [],
+      "mean_generations_run": 24.0,
+      "mean_herb_final": 743.0,
+      "mean_carn_final": 76.0,
+      "mean_hunt_rate": 1.0,
+      "mean_herb_speed": 0.1938080209762487,
+      "mean_carn_speed": 0.6631635087749181
+    },
+    {
+      "label": "base0.8",
+      "base": 0.8,
+      "speed_coef": 0.5,
+      "runs": 1,
+      "extinctions": 0,
+      "extinct_gens": [],
+      "mean_generations_run": 24.0,
+      "mean_herb_final": 620.0,
+      "mean_carn_final": 39.0,
+      "mean_hunt_rate": 0.8727414027588887,
+      "mean_herb_speed": 0.44037513417086527,
+      "mean_carn_speed": 0.8521421711457182
+    },
+    {
+      "label": "base0.7",
+      "base": 0.7,
+      "speed_coef": 0.5,
+      "runs": 1,
+      "extinctions": 0,
+      "extinct_gens": [],
+      "mean_generations_run": 24.0,
+      "mean_herb_final": 567.0,
+      "mean_carn_final": 117.0,
+      "mean_hunt_rate": 0.7573959552064182,
+      "mean_herb_speed": 0.5212981142490697,
+      "mean_carn_speed": 0.7952002934865372
+    },
+    {
+      "label": "base0.6",
+      "base": 0.6,
+      "speed_coef": 0.5,
+      "runs": 1,
+      "extinctions": 0,
+      "extinct_gens": [],
+      "mean_generations_run": 24.0,
+      "mean_herb_final": 659.0,
+      "mean_carn_final": 44.0,
+      "mean_hunt_rate": 0.6507678092137106,
+      "mean_herb_speed": 0.5276595579340865,
+      "mean_carn_speed": 0.8059860755892069
+    },
+    {
+      "label": "base0.5",
+      "base": 0.5,
+      "speed_coef": 0.5,
+      "runs": 1,
+      "extinctions": 0,
+      "extinct_gens": [],
+      "mean_generations_run": 24.0,
+      "mean_herb_final": 433.0,
+      "mean_carn_final": 129.0,
+      "mean_hunt_rate": 0.6195934431550759,
+      "mean_herb_speed": 0.4168353516614159,
+      "mean_carn_speed": 0.9202397798724251
+    },
+    {
+      "label": "base0.7_coef0",
+      "base": 0.7,
+      "speed_coef": 0.0,
+      "runs": 1,
+      "extinctions": 0,
+      "extinct_gens": [],
+      "mean_generations_run": 24.0,
+      "mean_herb_final": 741.0,
+      "mean_carn_final": 17.0,
+      "mean_hunt_rate": 0.6984571357471694,
+      "mean_herb_speed": 0.28701177019533164,
+      "mean_carn_speed": 0.7702375352481328
+    }
+  ],
+  "runs": [
+    {
+      "label": "base0.7",
+      "base": 0.7,
+      "coef": 0.5,
+      "seed": 3,
+      "generations_run": 24,
+      "herb_final": 567,
+      "carn_final": 117,
+      "extinct_gen": null,
+      "extinct_species": "",
+      "hunt_attempts": 47864,
+      "hunt_successes": 36252,
+      "hunt_rate_overall": 0.7573959552064182,
+      "hunt_rate_gen_mean": 0.7563831916955324,
+      "herb_speed_final": 0.5212981142490697,
+      "carn_speed_final": 0.7952002934865372,
+      "steps": [
+        {
+          "gen": 1,
+          "herb": 602,
+          "carn": 77,
+          "hunt_rate": 0.6978769733260751
+        },
+        {
+          "gen": 2,
+          "herb": 636,
+          "carn": 160,
+          "hunt_rate": 0.6895388076490439
+        },
+        {
+          "gen": 3,
+          "herb": 822,
+          "carn": 117,
+          "hunt_rate": 0.7106563161609033
+        },
+        {
+          "gen": 4,
+          "herb": 763,
+          "carn": 133,
+          "hunt_rate": 0.7350746268656716
+        },
+        {
+          "gen": 5,
+          "herb": 675,
+          "carn": 202,
+          "hunt_rate": 0.7396107311941084
+        },
+        {
+          "gen": 6,
+          "herb": 661,
+          "carn": 203,
+          "hunt_rate": 0.7185886402753873
+        },
+        {
+          "gen": 7,
+          "herb": 672,
+          "carn": 200,
+          "hunt_rate": 0.6927662957074722
+        },
+        {
+          "gen": 8,
+          "herb": 688,
+          "carn": 224,
+          "hunt_rate": 0.7158316633266533
+        },
+        {
+          "gen": 9,
+          "herb": 686,
+          "carn": 201,
+          "hunt_rate": 0.7192374350086655
+        },
+        {
+          "gen": 10,
+          "herb": 468,
+          "carn": 85,
+          "hunt_rate": 0.7173252279635258
+        },
+        {
+          "gen": 11,
+          "herb": 524,
+          "carn": 91,
+          "hunt_rate": 0.7842170160295932
+        },
+        {
+          "gen": 12,
+          "herb": 632,
+          "carn": 72,
+          "hunt_rate": 0.7605633802816901
+        },
+        {
+          "gen": 13,
+          "herb": 649,
+          "carn": 197,
+          "hunt_rate": 0.7596699329551315
+        },
+        {
+          "gen": 14,
+          "herb": 678,
+          "carn": 216,
+          "hunt_rate": 0.762396694214876
+        },
+        {
+          "gen": 15,
+          "herb": 642,
+          "carn": 185,
+          "hunt_rate": 0.7728026533996684
+        },
+        {
+          "gen": 16,
+          "herb": 705,
+          "carn": 221,
+          "hunt_rate": 0.78040786598689
+        },
+        {
+          "gen": 17,
+          "herb": 740,
+          "carn": 235,
+          "hunt_rate": 0.7996316758747698
+        },
+        {
+          "gen": 18,
+          "herb": 765,
+          "carn": 237,
+          "hunt_rate": 0.7952194077773814
+        },
+        {
+          "gen": 19,
+          "herb": 731,
+          "carn": 246,
+          "hunt_rate": 0.7929799426934098
+        },
+        {
+          "gen": 20,
+          "herb": 681,
+          "carn": 225,
+          "hunt_rate": 0.8016469745793054
+        },
+        {
+          "gen": 21,
+          "herb": 686,
+          "carn": 216,
+          "hunt_rate": 0.8081081081081081
+        },
+        {
+          "gen": 22,
+          "herb": 545,
+          "carn": 91,
+          "hunt_rate": 0.7797297297297298
+        },
+        {
+          "gen": 23,
+          "herb": 580,
+          "carn": 78,
+          "hunt_rate": 0.800203873598369
+        },
+        {
+          "gen": 24,
+          "herb": 567,
+          "carn": 117,
+          "hunt_rate": 0.8191126279863481
+        }
+      ]
+    },
+    {
+      "label": "base0.8",
+      "base": 0.8,
+      "coef": 0.5,
+      "seed": 3,
+      "generations_run": 24,
+      "herb_final": 620,
+      "carn_final": 39,
+      "extinct_gen": null,
+      "extinct_species": "",
+      "hunt_attempts": 41176,
+      "hunt_successes": 35936,
+      "hunt_rate_overall": 0.8727414027588887,
+      "hunt_rate_gen_mean": 0.8755119828160232,
+      "herb_speed_final": 0.44037513417086527,
+      "carn_speed_final": 0.8521421711457182,
+      "steps": [
+        {
+          "gen": 1,
+          "herb": 548,
+          "carn": 102,
+          "hunt_rate": 0.7950963222416813
+        },
+        {
+          "gen": 2,
+          "herb": 623,
+          "carn": 187,
+          "hunt_rate": 0.7951885565669701
+        },
+        {
+          "gen": 3,
+          "herb": 663,
+          "carn": 160,
+          "hunt_rate": 0.799406528189911
+        },
+        {
+          "gen": 4,
+          "herb": 708,
+          "carn": 183,
+          "hunt_rate": 0.8152720621856424
+        },
+        {
+          "gen": 5,
+          "herb": 633,
+          "carn": 192,
+          "hunt_rate": 0.8287037037037037
+        },
+        {
+          "gen": 6,
+          "herb": 680,
+          "carn": 211,
+          "hunt_rate": 0.8266509433962265
+        },
+        {
+          "gen": 7,
+          "herb": 607,
+          "carn": 186,
+          "hunt_rate": 0.8601243339253997
+        },
+        {
+          "gen": 8,
+          "herb": 576,
+          "carn": 176,
+          "hunt_rate": 0.8554040895813048
+        },
+        {
+          "gen": 9,
+          "herb": 555,
+          "carn": 175,
+          "hunt_rate": 0.8676393955184992
+        },
+        {
+          "gen": 10,
+          "herb": 537,
+          "carn": 43,
+          "hunt_rate": 0.8534836065573771
+        },
+        {
+          "gen": 11,
+          "herb": 543,
+          "carn": 28,
+          "hunt_rate": 0.8913043478260869
+        },
+        {
+          "gen": 12,
+          "herb": 559,
+          "carn": 34,
+          "hunt_rate": 0.8885941644562334
+        },
+        {
+          "gen": 13,
+          "herb": 670,
+          "carn": 177,
+          "hunt_rate": 0.9051792828685259
+        },
+        {
+          "gen": 14,
+          "herb": 765,
+          "carn": 266,
+          "hunt_rate": 0.9113350125944585
+        },
+        {
+          "gen": 15,
+          "herb": 601,
+          "carn": 236,
+          "hunt_rate": 0.9040121889283901
+        },
+        {
+          "gen": 16,
+          "herb": 705,
+          "carn": 262,
+          "hunt_rate": 0.9159737417943107
+        },
+        {
+          "gen": 17,
+          "herb": 741,
+          "carn": 202,
+          "hunt_rate": 0.9125874125874126
+        },
+        {
+          "gen": 18,
+          "herb": 806,
+          "carn": 282,
+          "hunt_rate": 0.9105531581012162
+        },
+        {
+          "gen": 19,
+          "herb": 758,
+          "carn": 295,
+          "hunt_rate": 0.9042918454935622
+        },
+        {
+          "gen": 20,
+          "herb": 667,
+          "carn": 285,
+          "hunt_rate": 0.9123419101613607
+        },
+        {
+          "gen": 21,
+          "herb": 684,
+          "carn": 227,
+          "hunt_rate": 0.9068150208623088
+        },
+        {
+          "gen": 22,
+          "herb": 496,
+          "carn": 83,
+          "hunt_rate": 0.9224062772449869
+        },
+        {
+          "gen": 23,
+          "herb": 555,
+          "carn": 40,
+          "hunt_rate": 0.9241486068111455
+        },
+        {
+          "gen": 24,
+          "herb": 620,
+          "carn": 39,
+          "hunt_rate": 0.9057750759878419
+        }
+      ]
+    },
+    {
+      "label": "always(旧仕様)",
+      "base": 1.0,
+      "coef": 0.0,
+      "seed": 3,
+      "generations_run": 24,
+      "herb_final": 743,
+      "carn_final": 76,
+      "extinct_gen": null,
+      "extinct_species": "",
+      "hunt_attempts": 41297,
+      "hunt_successes": 41297,
+      "hunt_rate_overall": 1.0,
+      "hunt_rate_gen_mean": 1.0,
+      "herb_speed_final": 0.1938080209762487,
+      "carn_speed_final": 0.6631635087749181,
+      "steps": [
+        {
+          "gen": 1,
+          "herb": 457,
+          "carn": 75,
+          "hunt_rate": 1.0
+        },
+        {
+          "gen": 2,
+          "herb": 629,
+          "carn": 190,
+          "hunt_rate": 1.0
+        },
+        {
+          "gen": 3,
+          "herb": 798,
+          "carn": 114,
+          "hunt_rate": 1.0
+        },
+        {
+          "gen": 4,
+          "herb": 642,
+          "carn": 195,
+          "hunt_rate": 1.0
+        },
+        {
+          "gen": 5,
+          "herb": 775,
+          "carn": 232,
+          "hunt_rate": 1.0
+        },
+        {
+          "gen": 6,
+          "herb": 761,
+          "carn": 221,
+          "hunt_rate": 1.0
+        },
+        {
+          "gen": 7,
+          "herb": 641,
+          "carn": 190,
+          "hunt_rate": 1.0
+        },
+        {
+          "gen": 8,
+          "herb": 670,
+          "carn": 213,
+          "hunt_rate": 1.0
+        },
+        {
+          "gen": 9,
+          "herb": 603,
+          "carn": 179,
+          "hunt_rate": 1.0
+        },
+        {
+          "gen": 10,
+          "herb": 529,
+          "carn": 80,
+          "hunt_rate": 1.0
+        },
+        {
+          "gen": 11,
+          "herb": 589,
+          "carn": 101,
+          "hunt_rate": 1.0
+        },
+        {
+          "gen": 12,
+          "herb": 637,
+          "carn": 79,
+          "hunt_rate": 1.0
+        },
+        {
+          "gen": 13,
+          "herb": 730,
+          "carn": 228,
+          "hunt_rate": 1.0
+        },
+        {
+          "gen": 14,
+          "herb": 777,
+          "carn": 244,
+          "hunt_rate": 1.0
+        },
+        {
+          "gen": 15,
+          "herb": 737,
+          "carn": 229,
+          "hunt_rate": 1.0
+        },
+        {
+          "gen": 16,
+          "herb": 748,
+          "carn": 227,
+          "hunt_rate": 1.0
+        },
+        {
+          "gen": 17,
+          "herb": 776,
+          "carn": 244,
+          "hunt_rate": 1.0
+        },
+        {
+          "gen": 18,
+          "herb": 780,
+          "carn": 237,
+          "hunt_rate": 1.0
+        },
+        {
+          "gen": 19,
+          "herb": 737,
+          "carn": 254,
+          "hunt_rate": 1.0
+        },
+        {
+          "gen": 20,
+          "herb": 792,
+          "carn": 280,
+          "hunt_rate": 1.0
+        },
+        {
+          "gen": 21,
+          "herb": 816,
+          "carn": 249,
+          "hunt_rate": 1.0
+        },
+        {
+          "gen": 22,
+          "herb": 604,
+          "carn": 94,
+          "hunt_rate": 1.0
+        },
+        {
+          "gen": 23,
+          "herb": 670,
+          "carn": 76,
+          "hunt_rate": 1.0
+        },
+        {
+          "gen": 24,
+          "herb": 743,
+          "carn": 76,
+          "hunt_rate": 1.0
+        }
+      ]
+    },
+    {
+      "label": "base0.6",
+      "base": 0.6,
+      "coef": 0.5,
+      "seed": 3,
+      "generations_run": 24,
+      "herb_final": 659,
+      "carn_final": 44,
+      "extinct_gen": null,
+      "extinct_species": "",
+      "hunt_attempts": 45454,
+      "hunt_successes": 29580,
+      "hunt_rate_overall": 0.6507678092137106,
+      "hunt_rate_gen_mean": 0.6572860632884303,
+      "herb_speed_final": 0.5276595579340865,
+      "carn_speed_final": 0.8059860755892069,
+      "steps": [
+        {
+          "gen": 1,
+          "herb": 544,
+          "carn": 70,
+          "hunt_rate": 0.577766699900299
+        },
+        {
+          "gen": 2,
+          "herb": 876,
+          "carn": 114,
+          "hunt_rate": 0.6125490196078431
+        },
+        {
+          "gen": 3,
+          "herb": 824,
+          "carn": 96,
+          "hunt_rate": 0.5694822888283378
+        },
+        {
+          "gen": 4,
+          "herb": 790,
+          "carn": 194,
+          "hunt_rate": 0.5594541910331384
+        },
+        {
+          "gen": 5,
+          "herb": 819,
+          "carn": 187,
+          "hunt_rate": 0.5625479662317728
+        },
+        {
+          "gen": 6,
+          "herb": 734,
+          "carn": 226,
+          "hunt_rate": 0.5653905053598774
+        },
+        {
+          "gen": 7,
+          "herb": 671,
+          "carn": 203,
+          "hunt_rate": 0.6132952108649035
+        },
+        {
+          "gen": 8,
+          "herb": 657,
+          "carn": 201,
+          "hunt_rate": 0.6598639455782312
+        },
+        {
+          "gen": 9,
+          "herb": 646,
+          "carn": 195,
+          "hunt_rate": 0.6824489795918367
+        },
+        {
+          "gen": 10,
+          "herb": 620,
+          "carn": 35,
+          "hunt_rate": 0.6992753623188406
+        },
+        {
+          "gen": 11,
+          "herb": 588,
+          "carn": 17,
+          "hunt_rate": 0.6507352941176471
+        },
+        {
+          "gen": 12,
+          "herb": 664,
+          "carn": 15,
+          "hunt_rate": 0.6705882352941176
+        },
+        {
+          "gen": 13,
+          "herb": 1081,
+          "carn": 93,
+          "hunt_rate": 0.6870925684485006
+        },
+        {
+          "gen": 14,
+          "herb": 679,
+          "carn": 189,
+          "hunt_rate": 0.7176609568812758
+        },
+        {
+          "gen": 15,
+          "herb": 735,
+          "carn": 239,
+          "hunt_rate": 0.6774580335731415
+        },
+        {
+          "gen": 16,
+          "herb": 745,
+          "carn": 233,
+          "hunt_rate": 0.6857142857142857
+        },
+        {
+          "gen": 17,
+          "herb": 741,
+          "carn": 231,
+          "hunt_rate": 0.6833652007648183
+        },
+        {
+          "gen": 18,
+          "herb": 739,
+          "carn": 238,
+          "hunt_rate": 0.6906194690265487
+        },
+        {
+          "gen": 19,
+          "herb": 724,
+          "carn": 231,
+          "hunt_rate": 0.7104632587859425
+        },
+        {
+          "gen": 20,
+          "herb": 742,
+          "carn": 254,
+          "hunt_rate": 0.6844364937388193
+        },
+        {
+          "gen": 21,
+          "herb": 667,
+          "carn": 208,
+          "hunt_rate": 0.6846236175526222
+        },
+        {
+          "gen": 22,
+          "herb": 493,
+          "carn": 70,
+          "hunt_rate": 0.7024561403508772
+        },
+        {
+          "gen": 23,
+          "herb": 655,
+          "carn": 23,
+          "hunt_rate": 0.6645569620253164
+        },
+        {
+          "gen": 24,
+          "herb": 659,
+          "carn": 44,
+          "hunt_rate": 0.7630208333333334
+        }
+      ]
+    },
+    {
+      "label": "base0.5",
+      "base": 0.5,
+      "coef": 0.5,
+      "seed": 3,
+      "generations_run": 24,
+      "herb_final": 433,
+      "carn_final": 129,
+      "extinct_gen": null,
+      "extinct_species": "",
+      "hunt_attempts": 49292,
+      "hunt_successes": 30541,
+      "hunt_rate_overall": 0.6195934431550759,
+      "hunt_rate_gen_mean": 0.6197031737375379,
+      "herb_speed_final": 0.4168353516614159,
+      "carn_speed_final": 0.9202397798724251,
+      "steps": [
+        {
+          "gen": 1,
+          "herb": 681,
+          "carn": 78,
+          "hunt_rate": 0.489344262295082
+        },
+        {
+          "gen": 2,
+          "herb": 842,
+          "carn": 120,
+          "hunt_rate": 0.5183211192538307
+        },
+        {
+          "gen": 3,
+          "herb": 896,
+          "carn": 104,
+          "hunt_rate": 0.5091830272324256
+        },
+        {
+          "gen": 4,
+          "herb": 1027,
+          "carn": 106,
+          "hunt_rate": 0.5204481792717087
+        },
+        {
+          "gen": 5,
+          "herb": 947,
+          "carn": 123,
+          "hunt_rate": 0.5102040816326531
+        },
+        {
+          "gen": 6,
+          "herb": 855,
+          "carn": 204,
+          "hunt_rate": 0.5356220007382798
+        },
+        {
+          "gen": 7,
+          "herb": 758,
+          "carn": 191,
+          "hunt_rate": 0.5502555366269165
+        },
+        {
+          "gen": 8,
+          "herb": 717,
+          "carn": 199,
+          "hunt_rate": 0.5868055555555556
+        },
+        {
+          "gen": 9,
+          "herb": 622,
+          "carn": 193,
+          "hunt_rate": 0.5905425219941349
+        },
+        {
+          "gen": 10,
+          "herb": 449,
+          "carn": 64,
+          "hunt_rate": 0.592077831827658
+        },
+        {
+          "gen": 11,
+          "herb": 552,
+          "carn": 35,
+          "hunt_rate": 0.6450980392156863
+        },
+        {
+          "gen": 12,
+          "herb": 593,
+          "carn": 29,
+          "hunt_rate": 0.5879396984924623
+        },
+        {
+          "gen": 13,
+          "herb": 934,
+          "carn": 152,
+          "hunt_rate": 0.631578947368421
+        },
+        {
+          "gen": 14,
+          "herb": 901,
+          "carn": 204,
+          "hunt_rate": 0.637124569177745
+        },
+        {
+          "gen": 15,
+          "herb": 886,
+          "carn": 173,
+          "hunt_rate": 0.6546167247386759
+        },
+        {
+          "gen": 16,
+          "herb": 889,
+          "carn": 176,
+          "hunt_rate": 0.6548745372274785
+        },
+        {
+          "gen": 17,
+          "herb": 1043,
+          "carn": 151,
+          "hunt_rate": 0.6677564364527994
+        },
+        {
+          "gen": 18,
+          "herb": 686,
+          "carn": 207,
+          "hunt_rate": 0.6825082508250825
+        },
+        {
+          "gen": 19,
+          "herb": 664,
+          "carn": 203,
+          "hunt_rate": 0.6954094292803971
+        },
+        {
+          "gen": 20,
+          "herb": 727,
+          "carn": 212,
+          "hunt_rate": 0.7072758037225042
+        },
+        {
+          "gen": 21,
+          "herb": 693,
+          "carn": 212,
+          "hunt_rate": 0.7223650385604113
+        },
+        {
+          "gen": 22,
+          "herb": 410,
+          "carn": 106,
+          "hunt_rate": 0.7000622277535781
+        },
+        {
+          "gen": 23,
+          "herb": 487,
+          "carn": 103,
+          "hunt_rate": 0.7346938775510204
+        },
+        {
+          "gen": 24,
+          "herb": 433,
+          "carn": 129,
+          "hunt_rate": 0.7487684729064039
+        }
+      ]
+    },
+    {
+      "label": "base0.7_coef0",
+      "base": 0.7,
+      "coef": 0.0,
+      "seed": 3,
+      "generations_run": 24,
+      "herb_final": 741,
+      "carn_final": 17,
+      "extinct_gen": null,
+      "extinct_species": "",
+      "hunt_attempts": 48222,
+      "hunt_successes": 33681,
+      "hunt_rate_overall": 0.6984571357471694,
+      "hunt_rate_gen_mean": 0.6980840153060902,
+      "herb_speed_final": 0.28701177019533164,
+      "carn_speed_final": 0.7702375352481328,
+      "steps": [
+        {
+          "gen": 1,
+          "herb": 556,
+          "carn": 80,
+          "hunt_rate": 0.686965811965812
+        },
+        {
+          "gen": 2,
+          "herb": 742,
+          "carn": 151,
+          "hunt_rate": 0.696969696969697
+        },
+        {
+          "gen": 3,
+          "herb": 828,
+          "carn": 152,
+          "hunt_rate": 0.7033582089552238
+        },
+        {
+          "gen": 4,
+          "herb": 859,
+          "carn": 211,
+          "hunt_rate": 0.6917191719171917
+        },
+        {
+          "gen": 5,
+          "herb": 743,
+          "carn": 224,
+          "hunt_rate": 0.7142857142857143
+        },
+        {
+          "gen": 6,
+          "herb": 801,
+          "carn": 248,
+          "hunt_rate": 0.6945551128818062
+        },
+        {
+          "gen": 7,
+          "herb": 736,
+          "carn": 226,
+          "hunt_rate": 0.689198606271777
+        },
+        {
+          "gen": 8,
+          "herb": 633,
+          "carn": 193,
+          "hunt_rate": 0.7018897030466641
+        },
+        {
+          "gen": 9,
+          "herb": 655,
+          "carn": 165,
+          "hunt_rate": 0.7030123037759864
+        },
+        {
+          "gen": 10,
+          "herb": 581,
+          "carn": 32,
+          "hunt_rate": 0.6994485294117647
+        },
+        {
+          "gen": 11,
+          "herb": 635,
+          "carn": 14,
+          "hunt_rate": 0.6962962962962963
+        },
+        {
+          "gen": 12,
+          "herb": 682,
+          "carn": 10,
+          "hunt_rate": 0.6844919786096256
+        },
+        {
+          "gen": 13,
+          "herb": 1108,
+          "carn": 73,
+          "hunt_rate": 0.6868686868686869
+        },
+        {
+          "gen": 14,
+          "herb": 854,
+          "carn": 204,
+          "hunt_rate": 0.6976331360946746
+        },
+        {
+          "gen": 15,
+          "herb": 811,
+          "carn": 255,
+          "hunt_rate": 0.6968306922435363
+        },
+        {
+          "gen": 16,
+          "herb": 805,
+          "carn": 264,
+          "hunt_rate": 0.7022833723653396
+        },
+        {
+          "gen": 17,
+          "herb": 908,
+          "carn": 292,
+          "hunt_rate": 0.7004675628287551
+        },
+        {
+          "gen": 18,
+          "herb": 901,
+          "carn": 286,
+          "hunt_rate": 0.6924816280384398
+        },
+        {
+          "gen": 19,
+          "herb": 840,
+          "carn": 271,
+          "hunt_rate": 0.7057478772044415
+        },
+        {
+          "gen": 20,
+          "herb": 799,
+          "carn": 265,
+          "hunt_rate": 0.6896997093961899
+        },
+        {
+          "gen": 21,
+          "herb": 721,
+          "carn": 222,
+          "hunt_rate": 0.7121535181236673
+        },
+        {
+          "gen": 22,
+          "herb": 640,
+          "carn": 58,
+          "hunt_rate": 0.6831036983321247
+        },
+        {
+          "gen": 23,
+          "herb": 694,
+          "carn": 19,
+          "hunt_rate": 0.7277227722772277
+        },
+        {
+          "gen": 24,
+          "herb": 741,
+          "carn": 17,
+          "hunt_rate": 0.6968325791855203
+        }
+      ]
+    }
+  ]
+}

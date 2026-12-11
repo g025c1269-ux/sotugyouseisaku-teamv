@@ -220,4 +220,4 @@ class AINavigatorView:
             screen.blit(panel.small.render(line, True, (161, 190, 169)), (x + 12, y + 512 + i * 17))
         for i, line in enumerate(panel._wrap(notes, panel.small, w - 24)[:3]):
             screen.blit(panel.small.render(line, True, (161, 190, 169)), (x + 12, y + 550 + i * 17))
-        screen.blit(panel.small.render('N:閉じる / G:遺伝子 / Tab:個体詳細', True, (156, 183, 166)), (x + 12, panel.rect.bottom - 22))
+        screen.blit(panel.small.render('N:閉じる / G:遺伝子 / D:死因 / Tab:詳細', True, (156, 183, 166)), (x + 12, panel.rect.bottom - 22))

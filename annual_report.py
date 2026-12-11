@@ -11,6 +11,25 @@ import config
 from navigator_explainer import NavigatorExplainer
 from season_effects import season_of, year_of
 
+DEATH_CAUSES = ('starvation', 'predation', 'disease', 'age')
+
+
+def _world_deaths(world, species):
+    raw = getattr(world, 'deaths', None)
+    if isinstance(raw, dict) and isinstance(raw.get(species), dict):
+        row = raw[species]
+        return {c: int(row.get(c, 0)) for c in DEATH_CAUSES}
+    return {c: 0 for c in DEATH_CAUSES}
+
+
+def _world_infected_count(world, species):
+    if hasattr(world, 'count_infected'):
+        return int(world.count_infected().get(species, 0))
+    return sum(
+        1 for o in getattr(world, 'organisms', [])
+        if o.alive and o.org_type == species and getattr(o, 'infected', False)
+    )
+
 
 def annual_fallback(context):
     parts = ['途中までの記録だよ。'] if context['partial'] else []
@@ -93,7 +112,10 @@ class AnnualRecorder:
         species = {}
         for key in ('herbivore', 'carnivore'):
             report = self.navigator.population(world.organisms, key, config.TEMPERATURE)
-            species[key] = {k: copy.deepcopy(report[k]) for k in ('count', 'means', 'distribution', 'profile')}
+            entry = {k: copy.deepcopy(report[k]) for k in ('count', 'means', 'distribution', 'profile')}
+            entry['deaths'] = _world_deaths(world, key)
+            entry['infected_count'] = _world_infected_count(world, key)
+            species[key] = entry
         return {
             'generation': int(generation), 'step': int(world.step_count),
             'temperature_c': float(config.TEMPERATURE),
@@ -118,10 +140,17 @@ class AnnualRecorder:
             return
         if year not in self.starts:
             self.starts[year] = self.snapshot(world, generation)
+        prev_sample = self.samples.setdefault(year, {}).get(generation)
+        cur_inf = {sp: _world_infected_count(world, sp) for sp in ('herbivore', 'carnivore')}
+        if prev_sample is not None and isinstance(prev_sample.get('infected'), dict):
+            peak_inf = {sp: max(int(prev_sample['infected'].get(sp, 0)), cur_inf[sp]) for sp in ('herbivore', 'carnivore')}
+        else:
+            peak_inf = cur_inf
         sample = {'generation': generation, 'step': int(world.step_count),
                   'temperature_c': float(config.TEMPERATURE), 'season': season_of(generation),
-                  'food_spawn_multiplier': float(config.SEASON_FOOD_MULT[season_of(generation)])}
-        self.samples.setdefault(year, {})[generation] = sample
+                  'food_spawn_multiplier': float(config.SEASON_FOOD_MULT[season_of(generation)]),
+                  'infected': peak_inf}
+        self.samples[year][generation] = sample
 
     def after_step(self, world, generation_finished, done, extinct):
         generation = self._generation
@@ -150,9 +179,17 @@ class AnnualRecorder:
                                  'end_level': self.navigator.classifier.classify(trait, last) if last is not None else None}
                 if delta is not None and abs(delta) >= .05 and trait not in inactive:
                     notable.append({'species_label': label, 'label': labels[trait], 'delta': delta})
+            start_d = a.get('deaths') or {c: 0 for c in DEATH_CAUSES}
+            end_d = b.get('deaths') or {c: 0 for c in DEATH_CAUSES}
+            annual_deaths = {c: max(0, int(end_d.get(c, 0)) - int(start_d.get(c, 0))) for c in DEATH_CAUSES}
+            annual_deaths['total'] = sum(annual_deaths.values())
+            end_inf = int(b.get('infected_count', 0))
+            obs_infs = [int((s.get('infected') or {}).get(key, 0)) for s in observations]
+            peak_inf = max(obs_infs + [int(a.get('infected_count', 0)), end_inf])
             changes[key] = {'start_count': a['count'], 'end_count': b['count'],
                             'count_delta': b['count'] - a['count'],
                             'count_change_fraction': (b['count'] - a['count']) / a['count'] if a['count'] else None,
+                            'deaths': annual_deaths, 'peak_infected': peak_inf, 'end_infected': end_inf,
                             'traits': traits, 'end_distribution': b['distribution'], 'end_profile': b['profile']}
         notable.sort(key=lambda r: (-abs(r['delta']), r['species_label'], r['label']))
         partial = (not boundary or start['generation'] != (year - 1) * self.cycle + 1

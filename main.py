@@ -331,23 +331,29 @@ def _draw_selected_panel(screen, pygame, font, big_font, small_font, world, x, y
     screen.blit(renderer.portrait(org, 64), (x + bar_w - 64, y))   # 実際の見た目の肖像
 
     zone = world.get_zone(org.x, org.y)
+    is_infected = config.DISEASE_ENABLED and getattr(org, "infected", False)
     info_lines = [
-        f"エネルギー: {org.energy:.1f} / {org.max_energy:.1f}",
-        f"行動数: {org.age} / {config.MAX_AGE}",
-        f"現在のゾーン: {ZONE_NAMES_JA[zone]}",
-        f"座標: ({org.x}, {org.y})",
+        (f"エネルギー: {org.energy:.1f} / {org.max_energy:.1f}", TEXT_COLOR),
+        (f"行動数: {org.age} / {config.MAX_AGE}", TEXT_COLOR),
+        (f"現在のゾーン: {ZONE_NAMES_JA[zone]}", TEXT_COLOR),
+        (f"座標: ({org.x}, {org.y})", TEXT_COLOR),
     ]
-    for text in info_lines:
-        surf = font.render(text, True, TEXT_COLOR)
+    if is_infected:
+        ill_steps = getattr(org, "illness_steps", 0)
+        stage = "発症" if ill_steps >= config.DISEASE_INCUBATION_STEPS else "潜伏"
+        info_lines.append((f"状態: 感染中（{stage}）", (228, 130, 255)))
+    line_gap = 1 if is_infected else 3
+    for text, line_color in info_lines:
+        surf = font.render(text, True, line_color)
         screen.blit(surf, (x, y))
-        y += surf.get_height() + 3
+        y += surf.get_height() + line_gap
 
-    y += 4
-    bar_h = 7
+    y += 3 if is_infected else 4
+    bar_h = 6 if is_infected else 7
     for label, key in TRAIT_FIELDS:
-        y = _draw_bar(screen, pygame, small_font, x, y, bar_w, bar_h, org.genes[key], label, color) + 1
+        y = _draw_bar(screen, pygame, small_font, x, y, bar_w, bar_h, org.genes[key], label, color) + (0 if is_infected else 1)
 
-    y += 4
+    y += 3 if is_infected else 4
     hint = small_font.render("N:観察ナビ / Tab:個体詳細 / 空白クリック:平均表示", True, (140, 140, 140))
     screen.blit(hint, (x, y))
 
@@ -378,14 +384,17 @@ def _draw_info_panel(screen, pygame, font, big_font, small_font, world, paused, 
     else:
         controls_text = "Space:一時停止   M:モード切替   Esc:終了"
 
+    herb_infected = sum(1 for o in herbs if o.alive and getattr(o, "infected", False)) if config.DISEASE_ENABLED else None
+    carn_infected = sum(1 for o in carns if o.alive and getattr(o, "infected", False)) if config.DISEASE_ENABLED else None
+
     header_lines = [
         (season_label(world.generation) if config.SEASONS_ENABLED else f"{world.generation}ヶ月目",
-         big_font, (255, 255, 255)),
-        (f"草食動物: {len(herbs)} 匹", font, (100, 181, 246)),
-        (f"肉食動物: {len(carns)} 匹", font, (239, 83, 80)),
-        (f"気温: {config.TEMPERATURE:.1f}°C", font, (255, 213, 79)),
-        (mode_text, small_font, (255, 235, 59) if paused else (180, 180, 180)),
-        (controls_text, small_font, (140, 140, 140)),
+         big_font, (255, 255, 255), None),
+        (f"草食動物: {len(herbs)} 匹", font, (100, 181, 246), herb_infected),
+        (f"肉食動物: {len(carns)} 匹", font, (239, 83, 80), carn_infected),
+        (f"気温: {config.TEMPERATURE:.1f}°C", font, (255, 213, 79), None),
+        (mode_text, small_font, (255, 235, 59) if paused else (180, 180, 180), None),
+        (controls_text, small_font, (140, 140, 140), None),
     ]
 
     for rect_, text_ in ((explain_rect, "解説"), (menu_rect, "メニュー")):
@@ -396,9 +405,13 @@ def _draw_info_panel(screen, pygame, font, big_font, small_font, world, paused, 
         label = small_font.render(text_, True, (225, 225, 225))
         screen.blit(label, label.get_rect(center=rect_.center))
 
-    for text, f, color in header_lines:
+    for text, f, color, inf_count in header_lines:
         surf = f.render(text, True, color)
         screen.blit(surf, (x, y))
+        if inf_count is not None:
+            badge_color = (228, 130, 255) if inf_count > 0 else (130, 145, 155)
+            badge = small_font.render(f"(感染 {inf_count})", True, badge_color)
+            screen.blit(badge, (x + surf.get_width() + 8, y + max(0, (surf.get_height() - badge.get_height()) // 2)))
         y += surf.get_height() + 2
     y += 3
 

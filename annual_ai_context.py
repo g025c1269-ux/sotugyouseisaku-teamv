@@ -34,13 +34,28 @@ def build_annual_ai_context(context):
     """Pure projection of completed observations; do not infer missing values."""
     changes = context.get('changes', {})
     environment = context.get('environment', {})
-    populations, notable, temperature_fit = {}, [], {}
+    populations, notable, temperature_fit, deaths, infections = {}, [], {}, {}, {}
     for species in SPECIES:
         row = changes.get(species, {})
         population = _change(row.get('start_count'), row.get('end_count'))
         population['change_fraction'] = (round(population['delta'] / population['start'], 6)
                                          if population['start'] and population['delta'] is not None else None)
         populations[species] = population
+        raw_deaths = row.get('deaths')
+        if isinstance(raw_deaths, dict):
+            causes = ('starvation', 'predation', 'disease', 'age') if species == 'herbivore' else ('starvation', 'disease', 'age')
+            d_entry = {c: int(raw_deaths.get(c, 0)) for c in causes}
+            d_entry['total'] = int(raw_deaths.get('total', sum(d_entry.values())))
+            deaths[species] = d_entry
+        else:
+            deaths[species] = None
+        if 'peak_infected' in row or 'end_infected' in row:
+            infections[species] = {
+                'peak': int(row.get('peak_infected', 0)) if row.get('peak_infected') is not None else None,
+                'end': int(row.get('end_infected', 0)) if row.get('end_infected') is not None else None,
+            }
+        else:
+            infections[species] = None
         traits = row.get('traits', {})
         for key, trait in traits.items():
             values = _change(trait.get('start'), trait.get('end'))
@@ -73,22 +88,31 @@ def build_annual_ai_context(context):
     if temperature['delta'] or (temperature['observed_min'] is not None
                                 and temperature['observed_min'] != temperature['observed_max']):
         references['cold_resistance'] = TRAIT_REFERENCES['cold_resistance']
-    references['food_chain'] = '草食は食物を食べ、肉食は草食を捕食して蓄えを得る。川適応の高い肉食は川で魚も捕れる。草食数だけで餓死を断定できない。'
+    had_disease = any(
+        (isinstance(deaths.get(sp), dict) and (deaths[sp].get('disease') or 0) > 0)
+        or (isinstance(infections.get(sp), dict) and ((infections[sp].get('peak') or 0) > 0 or (infections[sp].get('end') or 0) > 0))
+        for sp in SPECIES
+    )
+    if had_disease:
+        references['immunity'] = TRAIT_REFERENCES['immunity']
+        references['disease'] = '感染症は感染者の近くで広がり、潜伏期間のあとに発症して病死または回復する。病死や流行が起きた年は免疫が高い個体が残りやすい。'
+    references['food_chain'] = '草食は食物を食べ、肉食は草食を捕食して蓄えを得る。川適応の高い肉食は川で魚も捕れる。死因件数（餓死・捕食・病死・寿命）と合わせて考察できる。'
 
     return {
         'target': 'annual', 'year': context.get('year'), 'partial': context.get('partial'),
         'observations': {
             'populations': populations, 'notable_traits': notable,
+            'deaths': deaths, 'infections': infections,
             'food_cells': food, 'temperature_c': temperature,
             'temperature_fit': temperature_fit,
             'zero_at_end': [species for species, row in populations.items() if row['end'] == 0],
         },
         'reference_for_observed_changes': references,
         'limits': [
-            '平均の変化から個々の死亡・繁殖・遺伝の原因は確定できない。',
+            '平均の変化から個々の繁殖・遺伝の原因は確定できない。',
             'gap_of_means_cは平均適温と気温の差で、個体ごとの消耗の平均ではない。',
             '食物は存在するマスの開始/終了比較で、年内の摂食量ではない。',
-            '災害、捕食成功数、移動地形は未取得。年末0匹の種の自然な復活は仮定しない。',
+            '災害、移動地形、年内の誕生数は未取得。年末0匹の種の自然な復活は仮定しない。',
         ],
     }
 

@@ -15,6 +15,7 @@ from season_effects import season_of
 # 生成順: 海 → 山 → 川 → 砂漠 → 草原(残りの陸地)
 # =============================================
 _N4 = ((1, 0), (-1, 0), (0, 1), (0, -1))
+DEATH_CAUSES = ("starvation", "predation", "disease", "age")
 
 
 def _fractal_noise(n):
@@ -787,13 +788,39 @@ def migrate_world(world):
             org.infected = False
         if not hasattr(org, "illness_steps"):
             org.illness_steps = 0
+        if not hasattr(org, "_hunt_cooldown"):
+            org._hunt_cooldown = 0
     if not hasattr(world, "disease_deaths"):
         world.disease_deaths = {"herbivore": 0, "carnivore": 0}
     if not hasattr(world, "_disease_prev"):
         world._disease_prev = {"herbivore": 0, "carnivore": 0}
+    if not hasattr(world, "deaths"):
+        world.deaths = {
+            sp: {c: (int(world.disease_deaths.get(sp, 0)) if c == "disease" else 0) for c in DEATH_CAUSES}
+            for sp in ("herbivore", "carnivore")
+        }
+    else:
+        for sp in ("herbivore", "carnivore"):
+            row = world.deaths.setdefault(sp, {})
+            for c in DEATH_CAUSES:
+                row.setdefault(c, 0)
+    if not hasattr(world, "_deaths_prev"):
+        world._deaths_prev = {sp: dict(world.deaths[sp]) for sp in ("herbivore", "carnivore")}
+    if not hasattr(world, "hunt_attempts"):
+        world.hunt_attempts = 0
+    if not hasattr(world, "hunt_successes"):
+        world.hunt_successes = 0
+    if not hasattr(world, "_hunt_prev"):
+        world._hunt_prev = (0, 0)
     if not hasattr(world, "_infected_prefix"):
         world._infected_prefix = None
-    for key in ("herb_immunity", "carn_immunity", "herb_disease_deaths", "carn_disease_deaths"):
+    for key in (
+        "herb_immunity", "carn_immunity", "herb_disease_deaths", "carn_disease_deaths",
+        "herb_deaths_starvation", "herb_deaths_predation", "herb_deaths_disease", "herb_deaths_age",
+        "carn_deaths_starvation", "carn_deaths_disease", "carn_deaths_age",
+        "herb_infected", "carn_infected",
+        "carn_hunt_attempts", "carn_hunt_successes", "carn_hunt_success_rate",
+    ):
         if key not in history:
             history[key] = [float("nan")] * length
     return world
@@ -827,8 +854,19 @@ class World:
         self._food_buckets = {}   # ブロックごとの食物座標 (集合)
         self._food_count = 0
         self._infected_prefix = None    # 感染者の累積和 (四角い範囲を O(1) で数える)
-        self.disease_deaths = {"herbivore": 0, "carnivore": 0}       # 病気での死亡数 (累計)
+        self.disease_deaths = {"herbivore": 0, "carnivore": 0}       # 病気での死亡数 (累計・後方互換)
         self._disease_prev = {"herbivore": 0, "carnivore": 0}        # 1世代前の累計 (差を記録する)
+        self.deaths = {
+            "herbivore": {c: 0 for c in DEATH_CAUSES},
+            "carnivore": {c: 0 for c in DEATH_CAUSES},
+        }
+        self._deaths_prev = {
+            "herbivore": {c: 0 for c in DEATH_CAUSES},
+            "carnivore": {c: 0 for c in DEATH_CAUSES},
+        }
+        self.hunt_attempts = 0        # 肉食動物の捕獲試行回数 (累計)
+        self.hunt_successes = 0       # 捕獲成功回数 (累計)
+        self._hunt_prev = (0, 0)      # 1世代前の累計 (差を記録する)
 
         # 草食・肉食それぞれを別々に記録
         self.history = {
@@ -845,6 +883,11 @@ class World:
             "herb_river_tolerance_in_zone":    [],
             "herb_immunity":          [],
             "herb_disease_deaths":    [],
+            "herb_deaths_starvation": [],
+            "herb_deaths_predation":  [],
+            "herb_deaths_disease":    [],
+            "herb_deaths_age":        [],
+            "herb_infected":          [],
             "carn_cold_resistance":   [],
             "carn_speed":             [],
             "carn_metabolism":        [],
@@ -854,6 +897,13 @@ class World:
             "carn_river_tolerance_in_zone":    [],
             "carn_immunity":          [],
             "carn_disease_deaths":    [],
+            "carn_deaths_starvation": [],
+            "carn_deaths_disease":    [],
+            "carn_deaths_age":        [],
+            "carn_infected":          [],
+            "carn_hunt_attempts":     [],
+            "carn_hunt_successes":    [],
+            "carn_hunt_success_rate": [],
         }
         self._initialize()
 
@@ -1035,6 +1085,11 @@ class World:
             np.mean([o.genes["immunity"] for o in herbs]) if herbs else np.nan)
         self.history["herb_disease_deaths"].append(
             self.disease_deaths["herbivore"] - self._disease_prev["herbivore"])
+        for cause in DEATH_CAUSES:
+            self.history[f"herb_deaths_{cause}"].append(
+                self.deaths["herbivore"][cause] - self._deaths_prev["herbivore"][cause])
+        infected_now = self.count_infected()
+        self.history["herb_infected"].append(infected_now["herbivore"])
         self.history["carn_cold_resistance"].append(
             np.mean([o.genes["cold_resistance"] for o in carns]) if carns else np.nan)
         self.history["carn_speed"].append(
@@ -1053,7 +1108,20 @@ class World:
             np.mean([o.genes["immunity"] for o in carns]) if carns else np.nan)
         self.history["carn_disease_deaths"].append(
             self.disease_deaths["carnivore"] - self._disease_prev["carnivore"])
+        for cause in ("starvation", "disease", "age"):
+            self.history[f"carn_deaths_{cause}"].append(
+                self.deaths["carnivore"][cause] - self._deaths_prev["carnivore"][cause])
+        self.history["carn_infected"].append(infected_now["carnivore"])
         self._disease_prev = dict(self.disease_deaths)
+        self._deaths_prev = {sp: dict(d) for sp, d in self.deaths.items()}
+
+        # 捕食成功率 (この世代の捕獲試行と成功。試行0ならNaN)
+        attempts = self.hunt_attempts - self._hunt_prev[0]
+        successes = self.hunt_successes - self._hunt_prev[1]
+        self.history["carn_hunt_attempts"].append(attempts)
+        self.history["carn_hunt_successes"].append(successes)
+        self.history["carn_hunt_success_rate"].append(successes / attempts if attempts else np.nan)
+        self._hunt_prev = (self.hunt_attempts, self.hunt_successes)
 
     # --------------------------------------------------
     # 食物をブロック索引に追加する
@@ -1104,6 +1172,24 @@ class World:
             key = (org.x // bs, org.y // bs)
             grid = self._herb_grid if org.org_type == "herbivore" else self._carn_grid
             grid.setdefault(key, []).append(org)
+
+    # --------------------------------------------------
+    # 死因・感染者数の記録/集計
+    # --------------------------------------------------
+    def record_death(self, org_type, cause):
+        """種別ごとの死因累計を加算する (病死は後方互換のため disease_deaths にも同期)。"""
+        if org_type in self.deaths and cause in self.deaths[org_type]:
+            self.deaths[org_type][cause] += 1
+        if cause == "disease" and org_type in self.disease_deaths:
+            self.disease_deaths[org_type] += 1
+
+    def count_infected(self):
+        """現在生存中の感染個体数を種別辞書で返す。"""
+        counts = {"herbivore": 0, "carnivore": 0}
+        for org in self.organisms:
+            if org.alive and getattr(org, "infected", False) and org.org_type in counts:
+                counts[org.org_type] += 1
+        return counts
 
     # --------------------------------------------------
     # 感染症: 感染者の累積和を作る (四角い範囲の人数を O(1) で数えるため)
