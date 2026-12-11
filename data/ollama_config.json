@@ -1,0 +1,9 @@
+{
+  "base_url": "http://localhost:11434",
+  "model": "ecosystem-leaf:latest",
+  "timeout_seconds": 120,
+  "num_predict": 256,
+  "num_ctx": 8192,
+  "num_thread": 4,
+  "keep_alive": "2m"
+}

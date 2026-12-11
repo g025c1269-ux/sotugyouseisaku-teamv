@@ -1,0 +1,172 @@
+{
+  "title": "ECOSYSTEM の使いかた",
+  "pages": [
+    {
+      "id": "intro",
+      "title": "はじめに",
+      "subtitle": "草食と肉食が織りなす生態系シミュレーション",
+      "image": "assets/guide/intro.png",
+      "image_height": 185,
+      "body": "草食動物と肉食動物が食べ物や季節の変化の中で生き残り、世代を重ねて進化していくゲームです。",
+      "visual": "mode_compare",
+      "modes": [
+        {
+          "kind": "game",
+          "title": "ゲームモード",
+          "tag": "24世代の共存を目指す",
+          "points": [
+            "MPと3つのスキルで生態系をサポート",
+            "飢饉や隕石などのイベントを乗り越えよう"
+          ]
+        },
+        {
+          "kind": "observe",
+          "title": "観察モード",
+          "tag": "自由な条件でじっくり観察",
+          "points": [
+            "気温・個体数・AI解説などを自由に設定",
+            "進化で変わるドット絵と年末の総括を観察"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "game_mode",
+      "title": "ゲームモード",
+      "subtitle": "スキルで支えて2年間（24世代）守り抜こう",
+      "image": "assets/guide/game_mode.png",
+      "image_height": 185,
+      "body": "草食と肉食を2年間（24世代）守り抜けばクリア！警告とリーフのヒントを見てスキルを使おう。",
+      "visual": "skill_cards",
+      "skills": [
+        {
+          "id": "food",
+          "name": "食料を撒く",
+          "key": "Z",
+          "cost": 10,
+          "cost_level": 1,
+          "summary": "選んだ周囲に食べ物を出す"
+        },
+        {
+          "id": "spawn",
+          "name": "個体を補充",
+          "key": "X",
+          "cost": 40,
+          "cost_level": 2,
+          "summary": "草食/肉食を補充（Tab切替）"
+        },
+        {
+          "id": "adapt",
+          "name": "順応",
+          "key": "C",
+          "cost": 40,
+          "cost_level": 2,
+          "summary": "全員を今の気温に近づける"
+        }
+      ]
+    },
+    {
+      "id": "observe_mode",
+      "title": "観察モード",
+      "subtitle": "自由な条件で進化・行動・環境適応を観察しよう",
+      "image": "assets/guide/observe_mode.png",
+      "image_height": 172,
+      "body": "遺伝子に応じてドット絵の見た目が変化！個体クリックで詳しい数値を確認できます。",
+      "visual": "gene_sprites",
+      "sprites": [
+        {
+          "title": "山適応が高い",
+          "effect": "山での移動が楽",
+          "desc": "大きな角と太い足・ひづめ",
+          "org_type": "herbivore",
+          "genes": {
+            "cold_resistance": 0.65,
+            "speed": 0.5,
+            "metabolism": 0.6,
+            "mountain_tolerance": 0.95,
+            "river_tolerance": 0.1
+          }
+        },
+        {
+          "title": "川適応が高い",
+          "effect": "川での移動が楽",
+          "desc": "水色の足と背びれ・尾びれ",
+          "org_type": "herbivore",
+          "genes": {
+            "cold_resistance": 0.65,
+            "speed": 0.5,
+            "metabolism": 0.6,
+            "mountain_tolerance": 0.1,
+            "river_tolerance": 0.95
+          }
+        },
+        {
+          "title": "寒さに強い",
+          "effect": "冬や低温に強い",
+          "desc": "白くてもこもこの毛",
+          "org_type": "herbivore",
+          "genes": {
+            "cold_resistance": 0.05,
+            "speed": 0.5,
+            "metabolism": 0.6,
+            "mountain_tolerance": 0.1,
+            "river_tolerance": 0.1
+          }
+        }
+      ],
+      "tip": "年末のリーフ解説（通常／ローカルAI）で1年を振り返り　/　F5キーでセーブ・設定画面からロード"
+    },
+    {
+      "id": "controls",
+      "title": "基本操作",
+      "subtitle": "マップ移動・ズーム・便利なショートカット一覧",
+      "image": null,
+      "body": "マウスとキーボードを組み合わせて、広い世界を快適に観察・操作できます。",
+      "visual": "keycap_grid",
+      "controls": [
+        {
+          "keys": ["W", "A", "S", "D"],
+          "alt": "ドラッグ",
+          "title": "マップ移動",
+          "desc": "ミニマップクリックでも即移動"
+        },
+        {
+          "keys": ["1", "2", "3"],
+          "alt": "ホイール",
+          "title": "ズーム切替",
+          "desc": "俯瞰・標準・接近の3段階"
+        },
+        {
+          "keys": ["Space"],
+          "title": "一時停止 / 再開",
+          "desc": "じっくり観察したいときに"
+        },
+        {
+          "keys": ["F"],
+          "title": "選択個体を追跡",
+          "desc": "クリックした個体をカメラ追尾"
+        },
+        {
+          "keys": ["E"],
+          "title": "季節エフェクト",
+          "desc": "桜・雪などの演出をON/OFF"
+        },
+        {
+          "keys": ["F11"],
+          "title": "フルスクリーン",
+          "desc": "全画面でいつでも即切替"
+        },
+        {
+          "keys": ["F5"],
+          "title": "観察セーブ",
+          "desc": "観察モードの途中経過を保存"
+        },
+        {
+          "keys": ["？", "F1"],
+          "title": "詳しい解説",
+          "desc": "遺伝子やスキルの詳細を表示"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,88 @@
+{
+  "version": 2,
+  "species": {
+    "herbivore": "草食動物",
+    "carnivore": "肉食動物"
+  },
+  "stats": [
+    {
+      "key": "cold_resistance",
+      "label": "温度適性遺伝子（旧称：耐寒性）",
+      "thresholds": [
+        0.3333333333333333,
+        0.6666666666666666
+      ],
+      "source": "gene"
+    },
+    {
+      "key": "speed",
+      "label": "移動速度",
+      "thresholds": [
+        0.4,
+        0.6
+      ],
+      "source": "gene"
+    },
+    {
+      "key": "hunger_threshold",
+      "label": "繁殖の重み（ルール方式のみ）",
+      "thresholds": [
+        0.4,
+        0.6
+      ],
+      "source": "gene",
+      "inactive_in": [
+        "nn"
+      ]
+    },
+    {
+      "key": "metabolism",
+      "label": "代謝",
+      "thresholds": [
+        0.3333333333333333,
+        0.6666666666666666
+      ],
+      "source": "gene"
+    },
+    {
+      "key": "immunity",
+      "label": "免疫（感染症への抵抗力）",
+      "thresholds": [
+        0.3333333333333333,
+        0.6666666666666666
+      ],
+      "source": "gene"
+    },
+    {
+      "key": "river_tolerance",
+      "label": "川適応",
+      "thresholds": [
+        0.4,
+        0.8
+      ],
+      "source": "gene"
+    },
+    {
+      "key": "mountain_tolerance",
+      "label": "山適応",
+      "thresholds": [
+        0.3333333333333333,
+        0.6666666666666666
+      ],
+      "source": "gene"
+    },
+    {
+      "key": "energy_ratio",
+      "label": "エネルギー充足率",
+      "thresholds": [
+        0.4,
+        0.8
+      ],
+      "source": "energy_ratio"
+    }
+  ],
+  "modes": {
+    "nn": "NN方式",
+    "rule": "ルール方式"
+  }
+}

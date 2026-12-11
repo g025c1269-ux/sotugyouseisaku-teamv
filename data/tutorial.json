@@ -1,0 +1,25 @@
+{
+  "title": "チュートリアル",
+  "intro": "ゲームの基本操作を、実際の画面を見ながら学べます。",
+  "note": "各章の内容はこれから追加します。",
+  "chapters": [
+    {
+      "id": "basic",
+      "title": "基本操作",
+      "description": "カメラ移動・ズーム・一時停止・個体選択",
+      "status": "coming_soon"
+    },
+    {
+      "id": "observe",
+      "title": "観察モード編",
+      "description": "条件設定から観察・死因・AI解説まで",
+      "status": "coming_soon"
+    },
+    {
+      "id": "game",
+      "title": "ゲームモード編",
+      "description": "24世代クリアと3つのスキル",
+      "status": "coming_soon"
+    }
+  ]
+}
