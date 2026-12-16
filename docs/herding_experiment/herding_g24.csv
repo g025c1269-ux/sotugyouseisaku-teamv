@@ -1,0 +1,7 @@
+﻿condition,herding_rate,seed,generations_run,herb_final,carn_final,extinct_gen,extinct_species,hunt_attempts,hunt_successes,hunt_rate_overall,herb_speed_final,carn_speed_final,herb_neighbors_final,carn_neighbors_final
+off,0.0000,1002,24,405,121,,,43966,34437,0.7833,0.4007,0.7504,2.4543,0.7273
+off,0.0000,1001,24,595,44,,,50527,39162,0.7751,0.5480,0.9742,2.8605,0.6818
+off,0.0000,1000,24,538,48,,,46138,35592,0.7714,0.5943,0.7897,2.1524,0.3333
+standard,0.5000,1000,24,532,93,,,33074,22862,0.6912,0.4469,0.7245,2.8120,1.1828
+standard,0.5000,1001,24,440,103,,,46308,30248,0.6532,0.6471,0.9209,2.5409,0.8738
+standard,0.5000,1002,24,536,44,,,27418,17657,0.6440,0.5407,0.9102,2.7873,0.7273

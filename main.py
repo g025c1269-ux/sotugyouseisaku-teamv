@@ -544,7 +544,7 @@ def run_with_visualization(world, resume=None, stage=None, explanation_mode="rul
     screen = display_manager.get_surface((WINDOW_WIDTH, WINDOW_HEIGHT))
     clock = pygame.time.Clock()
     font, big_font, small_font = _load_fonts(pygame)
-    renderer = PixelRenderer(pygame, world, small_font)
+    renderer = PixelRenderer(pygame, world, small_font, hud_font=font)
     renderer.show_season_fx = _initial_season_fx()      # 季節の演出 (桜・雪など) は、起動直後はOFF (Eキーで切り替え)
     status_panel = NavigatorPanel((GRID_PANEL_SIZE, 0, INFO_PANEL_WIDTH, WINDOW_HEIGHT),
                                   ai_enabled=stage is None and explanation_mode == "ai",

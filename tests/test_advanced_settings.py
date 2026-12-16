@@ -569,6 +569,167 @@ class AdvancedSettingsModalUITests(unittest.TestCase):
                 scr.advanced.active_tab = tab_id
                 scr.draw()
 
+    def test_ice_age_preset_applies_three_values_and_undoes(self):
+        scr = self.screen
+        adv = scr.advanced
+        scr.s["seasons"] = False
+        self._click(scr.advanced_button_rect.center)
+        self._click(adv.tab_rects["preset"].center)
+        self.assertEqual(adv.active_tab, "preset")
+        before = dict(scr.s)
+
+        self._click(adv.preset_apply_rect.center)
+        self.assertEqual(scr.s["temp_summer"], 10)
+        self.assertEqual(scr.s["temp_winter"], -2)
+        self.assertAlmostEqual(scr.s["mutation_rate"], 0.08)
+        self.assertTrue(scr.s["seasons"])
+        self.assertEqual(adv._preset_changed_keys, {"temp_summer", "temp_winter", "mutation_rate"})
+        self.assertTrue(adv.has_changes())
+
+        defaults = advanced_settings.default_advanced_settings()
+        for key, value in defaults.items():
+            if key not in adv._preset_changed_keys:
+                self.assertEqual(scr.s[key], value)
+
+        self._click(adv.preset_undo_rect.center)
+        self.assertEqual(scr.s, before)
+        self.assertFalse(adv._preset_changed_keys)
+        self.assertIsNone(adv._before_preset)
+
+    def test_ice_age_preset_values_are_within_specs_and_constraints(self):
+        settings = advanced_settings.preset_settings(advanced_settings.ICE_AGE_PRESET)
+        self.assertEqual(settings["temp_summer"], 10)
+        self.assertEqual(settings["temp_winter"], -2)
+        self.assertAlmostEqual(settings["mutation_rate"], 0.08)
+        for key, value in settings.items():
+            spec = advanced_settings.SPEC_BY_KEY[key]
+            if spec["kind"] == "choice":
+                self.assertIn(value, spec["choices"])
+            else:
+                self.assertGreaterEqual(value, spec["lo"], key)
+                self.assertLessEqual(value, spec["hi"], key)
+        self.assertGreaterEqual(settings["temp_summer"], settings["temp_winter"])
+        self.assertLessEqual(settings["terrain_mountain_pct"] + settings["terrain_desert_pct"], 100)
+        self.assertIsNone(advanced_settings.terrain_config_from_settings(settings))
+
+    def test_preset_tab_layout_and_reset_tab_is_disabled(self):
+        scr = self.screen
+        adv = scr.advanced
+        self.assertEqual(advanced_settings.TABS[-1][0], "preset")
+        self._click(scr.advanced_button_rect.center)
+        self._click(adv.tab_rects["preset"].center)
+        self.assertTrue(adv.MODAL_RECT.contains(adv.preset_card_rect))
+        self.assertTrue(adv.preset_card_rect.contains(adv.preset_apply_rect))
+        self.assertTrue(adv.preset_card_rect.contains(adv.preset_undo_rect))
+        self.assertLess(adv.preset_card_rect.bottom, adv.MODAL_RECT.bottom - 20)
+
+        before = dict(scr.s)
+        self._click(adv.reset_tab_rect.center)
+        self.assertEqual(scr.s, before)
+
+        self._click(adv.preset_apply_rect.center)
+        self.assertIn("適用しました", adv._preset_status)
+        self._click(adv.preset_undo_rect.center)
+        self.assertEqual(adv._preset_status, "適用前に戻しました。")
+
+    def test_preset_help_mark_opens_and_closes(self):
+        scr = self.screen
+        adv = scr.advanced
+        self.assertEqual(len(advanced_settings.PRESETS), 2)
+        self.assertEqual(len(advanced_settings.ICE_AGE_PRESET["watch"]), 3)
+        self.assertEqual(len(advanced_settings.PANDEMIC_PRESET["watch"]), 3)
+        self.assertNotIn("next_steps", advanced_settings.ICE_AGE_PRESET)
+        self.assertGreaterEqual(len(advanced_settings.ICE_AGE_HELP), 5)
+        self.assertGreaterEqual(len(advanced_settings.PANDEMIC_HELP), 5)
+
+        self._click(scr.advanced_button_rect.center)
+        self._click(adv.tab_rects["preset"].center)
+        self._click(adv.preset_help_rect.center)
+        self.assertTrue(adv.preset_help_open)
+        for theme_name in theme.THEMES:
+            theme.set_theme(theme_name)
+            scr.draw()
+
+        self._click(adv.preset_help_close_rect.center)
+        self.assertFalse(adv.preset_help_open)
+        self._click(adv.preset_help_rect.center)
+        self.assertTrue(adv.preset_help_open)
+        self._click((adv.preset_help_panel_rect.left - 10, adv.preset_help_panel_rect.centery))
+        self.assertFalse(adv.preset_help_open)
+
+        self._click(adv.preset_help_rect.center)
+        self.assertTrue(adv.preset_help_open)
+        scr.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_ESCAPE))
+        self.assertFalse(adv.preset_help_open)
+        self.assertTrue(adv.open)
+
+    def test_pandemic_preset_values_are_within_specs_and_constraints(self):
+        preset = advanced_settings.PANDEMIC_PRESET
+        settings = advanced_settings.preset_settings(preset)
+        self.assertAlmostEqual(settings["disease_infection_chance"], 0.03)
+        self.assertAlmostEqual(settings["disease_death_chance"], 0.01)
+        self.assertAlmostEqual(settings["mutation_rate"], 0.08)
+        self.assertEqual(preset["base"], {"disease": True})
+        self.assertEqual({k for k, _ in preset["changes"]}, set(preset["overrides"]))
+        for key, value in settings.items():
+            spec = advanced_settings.SPEC_BY_KEY[key]
+            if spec["kind"] == "choice":
+                self.assertIn(value, spec["choices"])
+            else:
+                self.assertGreaterEqual(value, spec["lo"], key)
+                self.assertLessEqual(value, spec["hi"], key)
+        self.assertIsNone(advanced_settings.terrain_config_from_settings(settings))
+
+    def test_pandemic_preset_applies_switches_and_undoes(self):
+        scr = self.screen
+        adv = scr.advanced
+        scr.s["disease"] = False
+        self._click(scr.advanced_button_rect.center)
+        self._click(adv.tab_rects["preset"].center)
+        self.assertEqual(adv.active_preset_id, "ice_age")
+        self._click(adv.preset_select_rects["pandemic"].center)
+        self.assertEqual(adv.active_preset_id, "pandemic")
+        before = dict(scr.s)
+        self.assertEqual(scr.s, before)
+
+        self._click(adv.preset_apply_rect.center)
+        self.assertTrue(scr.s["disease"])
+        self.assertAlmostEqual(scr.s["disease_infection_chance"], 0.03)
+        self.assertAlmostEqual(scr.s["disease_death_chance"], 0.01)
+        self.assertAlmostEqual(scr.s["mutation_rate"], 0.08)
+        self.assertEqual(adv._applied_preset_id, "pandemic")
+        self.assertEqual(
+            adv._preset_changed_keys,
+            {"disease_infection_chance", "disease_death_chance", "mutation_rate"},
+        )
+        self.assertIn("パンデミック", adv._preset_status)
+
+        self._click(adv.preset_select_rects["ice_age"].center)
+        self.assertEqual(adv.active_preset_id, "ice_age")
+        self.assertTrue(scr.s["disease"])
+        self.assertAlmostEqual(scr.s["disease_infection_chance"], 0.03)
+        self.assertEqual(adv._applied_preset_id, "pandemic")
+
+        self._click(adv.preset_select_rects["pandemic"].center)
+        self._click(adv.preset_undo_rect.center)
+        self.assertEqual(scr.s, before)
+        self.assertIsNone(adv._applied_preset_id)
+
+    def test_preset_help_switches_for_pandemic_card(self):
+        scr = self.screen
+        adv = scr.advanced
+        self._click(scr.advanced_button_rect.center)
+        self._click(adv.tab_rects["preset"].center)
+        self._click(adv.preset_select_rects["pandemic"].center)
+        self._click(adv.preset_help_rect.center)
+        self.assertTrue(adv.preset_help_open)
+        self.assertIs(adv._current_preset()["help"], advanced_settings.PANDEMIC_HELP)
+        for theme_name in theme.THEMES:
+            theme.set_theme(theme_name)
+            scr.draw()
+        self._click(adv.preset_help_close_rect.center)
+        self.assertFalse(adv.preset_help_open)
+
     def test_disease_toggle_tab_disable_and_decimal_percent_input(self):
         scr = self.screen
         adv = scr.advanced

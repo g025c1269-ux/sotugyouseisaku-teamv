@@ -207,7 +207,7 @@ def compose_pixels(org_type, frame, genes):
 
 
 class PixelRenderer:
-    def __init__(self, pygame, world, label_font=None):
+    def __init__(self, pygame, world, label_font=None, hud_font=None):
         self.pg = pygame
         self.grid = config.GRID_SIZE
         self.view = self.grid * CELL      # 画面(ビューポート)の一辺 = 俯瞰時に盤面全体が収まる大きさ
@@ -225,6 +225,15 @@ class PixelRenderer:
         self.season_fx = SeasonEffects(pygame, self.view, label_font)   # 季節の演出 (見た目のみ)
         self.show_food = True      # 食物(木の実)を描くか (Vキーで切り替え)
         self.show_season_fx = True # 季節エフェクト(桜・紅葉・雪・日差し)を描くか (Eキーで切り替え。季節バッジは常に表示)
+        if hud_font is not None:
+            self.hud_font = hud_font
+        elif label_font is not None:
+            self.hud_font = label_font
+        else:
+            try:
+                self.hud_font = pygame.font.Font(None, 14)
+            except Exception:
+                self.hud_font = None
 
         # カメラ
         self.zoom = ZOOM_LEVELS[0]
@@ -603,6 +612,46 @@ class PixelRenderer:
         pg.draw.rect(screen, (230, 230, 230), r, 2)
 
     # =================================================
+    # マップ上の状況チップ (左上: 群れ率 / 捕食成功率)
+    # =================================================
+    def _draw_activity_hud(self, screen, world):
+        pg = self.pg
+        if self.hud_font is None:
+            return
+        rate = getattr(config, "HERDING_RATE", 0.0)
+        if config.HERD_ENABLED and rate > 0.0:
+            herd_label = f"群れ率 {rate * 100:.0f}%"
+            herd_color = (120, 200, 255)
+        else:
+            herd_label = "群れ OFF"
+            herd_color = (150, 160, 160)
+        attempts = int(getattr(world, "hunt_attempts", 0))
+        successes = int(getattr(world, "hunt_successes", 0))
+        if attempts > 0:
+            capture_label = f"捕食成功率 {successes / attempts * 100:.0f}%"
+        else:
+            capture_label = "捕食成功率 --"
+        chips = ((herd_label, herd_color, "herd"), (capture_label, (255, 130, 110), "capture"))
+        x, y = 8, 32
+        for label, color, kind in chips:
+            surf = self.hud_font.render(label, True, (255, 255, 255))
+            w, h = surf.get_width() + 26, surf.get_height() + 8
+            rect = pg.Rect(x, y, w, h)
+            pg.draw.rect(screen, (14, 24, 26), rect, border_radius=8)
+            pg.draw.rect(screen, color, rect, 1, border_radius=8)
+            ix, iy = rect.x + 10, rect.centery
+            if kind == "herd":
+                pg.draw.circle(screen, color, (ix, iy - 2), 2)
+                pg.draw.circle(screen, color, (ix - 2, iy + 2), 2)
+                pg.draw.circle(screen, color, (ix + 2, iy + 2), 2)
+            else:
+                pg.draw.circle(screen, color, (ix, iy), 4, 1)
+                pg.draw.line(screen, color, (ix - 5, iy), (ix, iy), 1)
+                pg.draw.line(screen, color, (ix, iy), (ix, iy - 5), 1)
+            screen.blit(surf, (rect.x + 18, rect.y + 4))
+            x += w + 6
+
+    # =================================================
     # メイン描画
     # =================================================
     def draw(self, screen, world, selected_org=None):
@@ -668,6 +717,7 @@ class PixelRenderer:
         self._update_effects(world)
         self._draw_effects(screen)
         self._draw_weather(screen, world)
+        self._draw_activity_hud(screen, world)
 
         # 選択中の個体: 点滅する黄色の枠
         if (selected_org is not None and selected_org.alive and selected_org in world.organisms

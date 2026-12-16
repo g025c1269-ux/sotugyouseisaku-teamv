@@ -92,7 +92,6 @@ class StageSelect:
         self.notice = None                   # (メッセージ, 表示を終える時刻ms)
         self.help_center, self.help_radius = (948, 52), 22
         self.back_rect = pygame.Rect(40, 520, 180, 48)
-        self.tutorial_rect = pygame.Rect(40, 40, 120, 120)
         self.arrow_rects = self._arrow_rects()
         self._card_cache = {}
         self._images = {}                    # ステージのid → イラスト (なければ None)
@@ -172,8 +171,6 @@ class StageSelect:
         elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
             self.keyboard = False
             self.notice = None
-            if self.tutorial_rect.collidepoint(event.pos):
-                return "tutorial"
             if self._help_hit(event.pos):
                 return "help"
             if self.back_rect.collidepoint(event.pos):
@@ -199,8 +196,6 @@ class StageSelect:
             self.keyboard = True
             if event.key == pygame.K_ESCAPE:
                 return "back"
-            if event.key == pygame.K_t:
-                return "tutorial"
             if event.key == pygame.K_F1 or getattr(event, "unicode", "") in ("?", "？"):
                 return "help"
             if event.key in (pygame.K_LEFT, pygame.K_RIGHT) and self.focus == "stages":
@@ -288,35 +283,8 @@ class StageSelect:
         pygame.draw.rect(self.screen, edge, rect, 2 if (enabled and active) else 1, border_radius=10)
         self._text(label, 22, center=rect.center, color=color)
 
-    def _draw_tutorial_icon(self):
-        """左上のチュートリアル入口。開いた本とリーフのアイコン + ラベル。"""
-        rect = self.tutorial_rect
-        hover = (not self.keyboard) and rect.collidepoint(self.mouse)
-        pygame.draw.rect(self.screen, C("button_hover") if hover else C("button"), rect, border_radius=16)
-        pygame.draw.rect(self.screen, C("accent") if hover else C("button_edge"), rect,
-                         2 if hover else 1, border_radius=16)
-
-        book = pygame.Rect(rect.x + 22, rect.y + 16, 76, 50)
-        pygame.draw.rect(self.screen, C("surface"), book, border_radius=7)
-        pygame.draw.rect(self.screen, C("accent_bright"), book, 1, border_radius=7)
-        pygame.draw.line(self.screen, C("surface_edge"),
-                         (book.centerx, book.y + 5), (book.centerx, book.bottom - 5), 1)
-        for i in range(3):
-            y = book.y + 11 + i * 11
-            pygame.draw.line(self.screen, C("muted"), (book.x + 8, y), (book.centerx - 6, y), 1)
-            pygame.draw.line(self.screen, C("muted"), (book.centerx + 6, y), (book.right - 8, y), 1)
-
-        leaf = pygame.Rect(rect.x + 46, rect.y + 64, 28, 16)
-        pygame.draw.ellipse(self.screen, C("logo_leaf"), leaf)
-        pygame.draw.line(self.screen, C("accent_bright"),
-                         (leaf.x + 4, leaf.centery), (leaf.right - 4, leaf.centery), 2)
-
-        label = self.fonts[14].render("チュートリアル", True, C("text"))
-        self.screen.blit(label, label.get_rect(center=(rect.centerx, rect.bottom - 15)))
-
     def draw(self):
         self._background()
-        self._draw_tutorial_icon()
         self._text("ゲームモード", 28, center=(500, 60))
         self._text("ステージを選んでください", 14, center=(500, 96), color=C("muted"))
         pos = self.position()
@@ -374,13 +342,6 @@ def show_stage_select():
             if result == "help":                         # 「？」→ ゲームモードのあそびかた → 戻ったらこの画面のまま
                 from help_screen import show_help_screen
                 if show_help_screen(GAME_HELP_PATH, "ゲームモードのあそびかた") == "quit":
-                    return "quit"
-                screen.screen = display_manager.get_surface(SIZE)
-                screen.mouse = display_manager.get_mouse_pos()
-                break
-            if result == "tutorial":                     # 左上のアイコン → チュートリアル入口
-                from tutorial import show_tutorial_screen
-                if show_tutorial_screen() == "quit":
                     return "quit"
                 screen.screen = display_manager.get_surface(SIZE)
                 screen.mouse = display_manager.get_mouse_pos()

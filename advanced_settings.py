@@ -1,4 +1,4 @@
-"""観察モードの「詳細設定」ポップアップ（4タブ構成＋リアルタイム地形予想図）。
+"""観察モードの「詳細設定」ポップアップ（6タブ構成＋リアルタイム地形予想図）。
 
 settings_screen.py から呼び出され、self.s（設定dict）を直接更新する。
 配色はすべて theme.color(...) を使用し、草原・青空・夕方・夜の全4テーマに対応する。
@@ -18,6 +18,7 @@ TABS = (
     ("balance", "バランス"),
     ("disease", "病気"),
     ("terrain", "地形"),
+    ("preset", "プリセット"),
 )
 
 TERRAIN_DEFAULTS = {
@@ -182,6 +183,75 @@ FIELD_SPECS = (
 SPEC_BY_KEY = {spec["key"]: spec for spec in FIELD_SPECS}
 TAB_KEYS = {tab_id: tuple(s["key"] for s in FIELD_SPECS if s["tab"] == tab_id) for tab_id, _ in TABS}
 
+ICE_AGE_HELP = (
+    "温度遺伝子は0〜1が0〜40℃。0が下限なので、-2℃でも「0℃が好き」な個体が最良。",
+    "残るズレ = |気温/40 - 遺伝子|。追加コスト = ズレ × 係数（草食0.5 / 肉食1.2）。",
+    "-2℃・遺伝子0なら、1世代200ステップで草食約5 / 肉食約12の追加コスト。-5℃なら約12.5 / 30、-10℃なら約25 / 60。",
+    "温度適性が0で止まるのは正常。深い氷河期は温度遺伝子の範囲拡張が必要。",
+    "肉食は気温ペナルティ係数が1.2で草食の0.5より強い。冬に先に落ちやすい。",
+    "数値は遺伝子0・1世代200ステップの目安。実際の生存は食料・免疫・捕食でも変わる。",
+    "見る場所: G=遺伝子 / D=死因 / N=年間 / M→→=世代送り / 2・3=ズーム。",
+)
+PANDEMIC_HELP = (
+    "感染率3%・致死率1%・突然変異8%・病気ON。感染者の近くにいるほど感染しやすい。",
+    "潜伏30ステップのあと発症し、毎ステップ1%で死亡 / 0.5%で回復する。",
+    "免疫遺伝子は0〜1。高いほど感染しにくいが、維持に免疫1.0あたり0.02/ステップのコストがかかる。",
+    "免疫が上がるか、コストで下がるかを見る。平均免疫は遺伝子タブ。",
+    "感染者のピークは現在の感染者バッジ / 死因タブ / 年間レポートで確認できる。",
+    "数値は目安。実際の流行は食料・個体数・接触の多さでも変わる。",
+    "見る場所: G=遺伝子 / D=死因 / N=年間 / M→→=世代送り / 2・3=ズーム。",
+)
+
+ICE_AGE_PRESET = {
+    "id": "ice_age",
+    "name": "氷河期",
+    "subtitle": "寒さの実験",
+    "tagline": "寒さに強い個体が残る？",
+    "difficulty": "きびしい",
+    "overrides": {
+        "temp_summer": 10,
+        "temp_winter": -2,
+        "mutation_rate": 0.08,
+    },
+    "base": {"seasons": True},
+    "changes": (
+        ("temp_summer", "夏の最高気温"),
+        ("temp_winter", "冬の最低気温"),
+        ("mutation_rate", "突然変異率"),
+    ),
+    "watch": (
+        "① 能力: 温度適性が0に近づくか（0で止まれば正常） / 見た目が白くもこもこになるか（遺伝子タブ・ズーム）",
+        "② 数: 冬の落ち込み（特に肉食）が年々小さくなるか / 春に戻るか（Nで年ごと / M→→で冬と春）",
+        "③ 理由: 餓死が増えるか / 病気や捕食はどうか（死因タブ）",
+    ),
+    "help": ICE_AGE_HELP,
+}
+PANDEMIC_PRESET = {
+    "id": "pandemic",
+    "name": "パンデミック",
+    "subtitle": "感染症の実験",
+    "tagline": "免疫が進化する？",
+    "difficulty": "きびしい",
+    "overrides": {
+        "disease_infection_chance": 0.03,
+        "disease_death_chance": 0.01,
+        "mutation_rate": 0.08,
+    },
+    "base": {"disease": True},
+    "changes": (
+        ("disease_infection_chance", "感染率"),
+        ("disease_death_chance", "致死率"),
+        ("mutation_rate", "突然変異率"),
+    ),
+    "watch": (
+        "① 能力: 平均の免疫が上がるか / 維持コストで下がることも（遺伝子タブ）",
+        "② 数: 感染者のピークと収束 / 春に戻るか（Nで年ごと / Dの感染状況）",
+        "③ 理由: 病死が増えるか / 餓死や捕食はどうか（死因タブ）",
+    ),
+    "help": PANDEMIC_HELP,
+}
+PRESETS = (ICE_AGE_PRESET, PANDEMIC_PRESET)
+
 
 def default_advanced_settings():
     """config.DEFAULT_VALUES を基準とした詳細設定の既定値辞書を返す。"""
@@ -258,6 +328,15 @@ def enforce_constraints(settings, changed_key=None):
             settings["terrain_river_width"] = clamp_advanced_value(
                 "terrain_river_width", settings["terrain_river_width"]
             )
+
+
+def preset_settings(preset):
+    """プリセットの詳細設定を、標準値を土台に作る。"""
+    settings = default_advanced_settings()
+    for key, value in preset["overrides"].items():
+        settings[key] = clamp_advanced_value(key, value)
+    enforce_constraints(settings)
+    return settings
 
 
 def terrain_config_from_settings(s):
@@ -421,6 +500,12 @@ class AdvancedSettingsModal:
         self._preview_cache_key = None
         self._preview_surface = None
         self._preview_info = None
+        self._before_preset = None
+        self._preset_changed_keys = set()
+        self._preset_status = ""
+        self.preset_help_open = False
+        self.active_preset_id = PRESETS[0]["id"]
+        self._applied_preset_id = None
         self._build_layout()
 
     def _build_layout(self):
@@ -442,6 +527,28 @@ class AdvancedSettingsModal:
         self.reset_tab_rect = pygame.Rect(m.x + 24, m.bottom - 53, 198, 36)
         self.reset_all_rect = pygame.Rect(m.x + 234, m.bottom - 53, 174, 36)
         self.done_rect = pygame.Rect(m.right - 154, m.bottom - 55, 130, 38)
+
+        # プリセットタブ
+        self.preset_select_rects = {
+            preset["id"]: pygame.Rect(m.x + 24 + i * 138, m.y + 97, 132, 24)
+            for i, preset in enumerate(PRESETS)
+        }
+        self.preset_card_rect = pygame.Rect(m.x + 24, m.y + 125, m.width - 48, 296)
+        self.preset_help_rect = pygame.Rect(self.preset_card_rect.right - 42, self.preset_card_rect.y + 12, 28, 28)
+        self.preset_apply_rect = pygame.Rect(
+            self.preset_card_rect.x + 24, self.preset_card_rect.bottom - 40, 200, 36
+        )
+        self.preset_undo_rect = pygame.Rect(
+            self.preset_card_rect.x + 240, self.preset_card_rect.bottom - 40, 200, 36
+        )
+        self.preset_help_panel_rect = pygame.Rect(0, 0, 640, 400)
+        self.preset_help_panel_rect.center = m.center
+        self.preset_help_close_rect = pygame.Rect(
+            self.preset_help_panel_rect.right - 110, self.preset_help_panel_rect.bottom - 48, 90, 32
+        )
+        self.preset_help_x_rect = pygame.Rect(
+            self.preset_help_panel_rect.right - 42, self.preset_help_panel_rect.y + 12, 28, 28
+        )
 
         # タブごとの項目矩形
         self.row_rects = {}
@@ -508,10 +615,12 @@ class AdvancedSettingsModal:
         self.open = True
         self.editing_key = None
         self.editing_text = ""
+        self.preset_help_open = False
         self.mouse = display_manager.get_mouse_pos()
 
     def close_modal(self):
         self._commit_edit()
+        self.preset_help_open = False
         self.open = False
 
     def has_changes(self):
@@ -583,13 +692,32 @@ class AdvancedSettingsModal:
         self.editing_key = None
         self.editing_text = ""
 
+    def _current_preset(self):
+        for preset in PRESETS:
+            if preset["id"] == self.active_preset_id:
+                return preset
+        return PRESETS[0]
+
+    def _preset_base_text(self, preset):
+        if "seasons" in preset.get("base", {}):
+            now = bool(self.s.get("seasons", True))
+            return "季節: ON（そのまま）" if now else "季節: OFF → ON（気温を効かせるため）"
+        if "disease" in preset.get("base", {}):
+            now = bool(self.s.get("disease", True))
+            return "病気: ON（そのまま）" if now else "病気: OFF → ON（感染症を起こすため）"
+        return ""
+
     def reset_tab(self, tab_id=None):
         self._commit_edit()
         tab_id = tab_id or self.active_tab
         defaults = default_advanced_settings()
         for key in TAB_KEYS[tab_id]:
             self.s[key] = defaults[key]
+            self._preset_changed_keys.discard(key)
         enforce_constraints(self.s)
+        if not self._preset_changed_keys:
+            self._applied_preset_id = None
+        self._preset_status = ""
 
     def reset_all(self):
         self._commit_edit()
@@ -597,6 +725,36 @@ class AdvancedSettingsModal:
         for key, val in defaults.items():
             self.s[key] = val
         enforce_constraints(self.s)
+        self._preset_changed_keys.clear()
+        self._applied_preset_id = None
+        self._preset_status = ""
+
+    def apply_preset(self, preset):
+        self._commit_edit()
+        self._before_preset = dict(self.s)
+        for key, value in preset_settings(preset).items():
+            self.s[key] = value
+        for key, value in preset.get("base", {}).items():
+            self.s[key] = value
+        self._preset_changed_keys = set(preset["overrides"])
+        self._applied_preset_id = preset["id"]
+        self._preview_cache_key = None
+        self.preset_help_open = False
+        self.active_preset_id = preset["id"]
+        self.active_tab = "preset"
+        self._preset_status = f"「{preset['name']}」を適用しました。変えた項目に印が付いています。"
+
+    def undo_preset(self):
+        if self._before_preset is None:
+            return
+        self._commit_edit()
+        self.s.clear()
+        self.s.update(self._before_preset)
+        self._before_preset = None
+        self._preset_changed_keys = set()
+        self._applied_preset_id = None
+        self._preview_cache_key = None
+        self._preset_status = "適用前に戻しました。"
 
     def reroll_terrain_preview(self):
         self._preview_seed += 1
@@ -646,6 +804,11 @@ class AdvancedSettingsModal:
         return True
 
     def _handle_click(self, pos):
+        if self.preset_help_open:
+            if (self.preset_help_close_rect.collidepoint(pos) or self.preset_help_x_rect.collidepoint(pos)
+                    or not self.preset_help_panel_rect.collidepoint(pos)):
+                self.preset_help_open = False
+            return
         if not self.MODAL_RECT.collidepoint(pos):
             self.close_modal()
             return
@@ -657,7 +820,25 @@ class AdvancedSettingsModal:
                 self._commit_edit()
                 self.active_tab = tab_id
                 return
-        if self.reset_tab_rect.collidepoint(pos):
+        if self.active_tab == "preset":
+            for preset in PRESETS:
+                if self.preset_select_rects[preset["id"]].collidepoint(pos):
+                    self.active_preset_id = preset["id"]
+                    self.preset_help_open = False
+                    self._preset_status = ""
+                    return
+            if self.preset_help_rect.collidepoint(pos):
+                self.preset_help_open = True
+                return
+            preset = self._current_preset()
+            if self.preset_apply_rect.collidepoint(pos):
+                self.apply_preset(preset)
+                return
+            if (self.preset_undo_rect.collidepoint(pos) and self._before_preset is not None
+                    and self._applied_preset_id == preset["id"]):
+                self.undo_preset()
+                return
+        if self.active_tab != "preset" and self.reset_tab_rect.collidepoint(pos):
             self.reset_tab(self.active_tab)
             return
         if self.reset_all_rect.collidepoint(pos):
@@ -689,6 +870,10 @@ class AdvancedSettingsModal:
         self._commit_edit()
 
     def _handle_key(self, event):
+        if self.preset_help_open:
+            if event.key in (pygame.K_ESCAPE, pygame.K_RETURN, pygame.K_KP_ENTER):
+                self.preset_help_open = False
+            return
         if event.key == pygame.K_ESCAPE:
             if self.editing_key is not None:
                 self.editing_key = None
@@ -720,7 +905,7 @@ class AdvancedSettingsModal:
                 self.editing_text += ch
             return
 
-        # タブ切替 (Tab / Shift+Tab / ←→ / 1〜4)
+        # タブ切替 (Tab / Shift+Tab / ←→ / 1〜6)
         tab_ids = [t[0] for t in TABS]
         if event.key == pygame.K_TAB:
             delta = -1 if (event.mod & pygame.KMOD_SHIFT) else 1
@@ -733,7 +918,10 @@ class AdvancedSettingsModal:
         elif pygame.K_1 <= event.key <= pygame.K_1 + len(tab_ids) - 1:
             self.active_tab = tab_ids[event.key - pygame.K_1]
         elif event.key in (pygame.K_RETURN, pygame.K_KP_ENTER):
-            self.close_modal()
+            if self.active_tab == "preset":
+                self.apply_preset(self._current_preset())
+            else:
+                self.close_modal()
 
     # ---------- 描画 ----------
     def _text(self, screen, text, size, center=None, topleft=None, topright=None, color=None):
@@ -825,7 +1013,8 @@ class AdvancedSettingsModal:
             if active:
                 pygame.draw.line(screen, C("accent_bright"),
                                  (rect.x + 12, rect.bottom - 2), (rect.right - 12, rect.bottom - 2), 2)
-            shown = f"{label} ●" if has_tab_changes(self.s, tab_id) else label
+            changed = bool(self._preset_changed_keys) if tab_id == "preset" else has_tab_changes(self.s, tab_id)
+            shown = f"{label} ●" if changed else label
             self._text(screen, shown, 15, center=rect.center,
                        color=C("text") if active else C("card_text"))
 
@@ -838,12 +1027,115 @@ class AdvancedSettingsModal:
             self._draw_balance_tab(screen)
         elif self.active_tab == "terrain":
             self._draw_terrain_tab(screen)
+        elif self.active_tab == "preset":
+            self._draw_preset_tab(screen)
 
         # フッター
         pygame.draw.line(screen, C("surface_edge"), (m.x + 24, m.bottom - 65), (m.right - 24, m.bottom - 65), 1)
-        self._draw_button(screen, self.reset_tab_rect, "このタブを初期値に戻す", size=14)
+        self._draw_button(screen, self.reset_tab_rect, "このタブを初期値に戻す", size=14,
+                          enabled=self.active_tab != "preset")
         self._draw_button(screen, self.reset_all_rect, "すべて初期値に戻す", size=14)
         self._draw_button(screen, self.done_rect, "完了", size=17, primary=True)
+        if self.preset_help_open and self.active_tab == "preset":
+            self._draw_preset_help(screen)
+
+    def _draw_preset_tab(self, screen):
+        card = self.preset_card_rect
+        preset = self._current_preset()
+        defaults = default_advanced_settings()
+        applied = self._applied_preset_id == preset["id"] and bool(self._preset_changed_keys)
+        for preset_item in PRESETS:
+            rect = self.preset_select_rects[preset_item["id"]]
+            selected = preset_item["id"] == self.active_preset_id
+            hovered = rect.collidepoint(self.mouse)
+            fill = C("button_hover") if selected else (C("card_hover") if hovered else C("card_idle"))
+            edge = C("accent") if selected else (C("button_edge") if hovered else C("surface_edge"))
+            pygame.draw.rect(screen, fill, rect, border_radius=8)
+            pygame.draw.rect(screen, edge, rect, 2 if selected else 1, border_radius=8)
+            self._text(screen, preset_item["name"], 13, center=rect.center,
+                       color=C("text") if selected else C("card_text"))
+        pygame.draw.rect(screen, C("surface"), card, border_radius=12)
+        pygame.draw.rect(screen, C("accent") if applied else C("surface_edge"), card,
+                         2 if applied else 1, border_radius=12)
+
+        self._text(screen, preset["name"], 24, topleft=(card.x + 24, card.y + 12), color=C("accent_bright"))
+        subtitle_x = card.x + 24 + self.fonts[24].size(preset["name"])[0] + 12
+        self._text(screen, preset["subtitle"], 14, topleft=(subtitle_x, card.y + 22), color=C("muted"))
+        badge = pygame.Rect(card.right - 152, card.y + 12, 88, 26)
+        pygame.draw.rect(screen, C("warn"), badge, border_radius=6)
+        self._text(screen, preset["difficulty"], 12, center=badge.center, color=C("warn_ink"))
+        help_hover = self.preset_help_rect.collidepoint(self.mouse)
+        pygame.draw.circle(screen, C("button_hover") if help_hover else C("button"),
+                           self.preset_help_rect.center, 14)
+        pygame.draw.circle(screen, C("accent") if help_hover else C("button_edge"),
+                           self.preset_help_rect.center, 14, 1)
+        self._text(screen, "?", 17, center=self.preset_help_rect.center, color=C("text"))
+        self._text(screen, preset["tagline"], 15, topleft=(card.x + 24, card.y + 46), color=C("text"))
+
+        pygame.draw.line(screen, C("surface_edge"), (card.x + 20, card.y + 72),
+                         (card.right - 20, card.y + 72), 1)
+        self._text(screen, "変えるのは3つだけ（地形を含む、ほかの詳細設定は標準に戻ります）",
+                   13, topleft=(card.x + 24, card.y + 82), color=C("muted"))
+
+        rows = preset["changes"]
+        y = card.y + 104
+        for key, label in rows:
+            pygame.draw.rect(screen, C("temp"), (card.x + 22, y + 7, 4, 10), border_radius=2)
+            self._text(screen, f"{label}: {format_value(key, defaults[key])} → {format_value(key, preset['overrides'][key])}",
+                       14, topleft=(card.x + 36, y), color=C("text"))
+            y += 20
+
+        base_text = self._preset_base_text(preset)
+        if base_text:
+            self._text(screen, base_text, 13, topleft=(card.x + 24, card.y + 166), color=C("muted"))
+        self._text(screen, "見るポイント", 13, topleft=(card.x + 24, card.y + 186), color=C("text"))
+        for i, line in enumerate(preset["watch"]):
+            self._text(screen, line, 12, topleft=(card.x + 24, card.y + 204 + i * 15), color=C("muted"))
+
+        undo_enabled = self._before_preset is not None and self._applied_preset_id == preset["id"]
+        self._draw_button(screen, self.preset_apply_rect, "この設定にする", size=15, primary=True)
+        self._draw_button(screen, self.preset_undo_rect, "適用前に戻す", size=15, enabled=undo_enabled)
+        if self._preset_status and self._applied_preset_id == preset["id"]:
+            color = C("ok_green") if "適用しました" in self._preset_status else C("muted")
+            self._text(screen, self._preset_status, 12, topleft=(card.x + 24, card.bottom + 2), color=color)
+
+    @staticmethod
+    def _wrap_help(text, font, width):
+        lines, line = [], ""
+        for ch in text:
+            if line and font.size(line + ch)[0] > width:
+                lines.append(line)
+                line = ch
+            else:
+                line += ch
+        if line:
+            lines.append(line)
+        return lines
+
+    def _draw_preset_help(self, screen):
+        modal = self.MODAL_RECT
+        dim = pygame.Surface(modal.size, pygame.SRCALPHA)
+        dim.fill((0, 0, 0, 150))
+        screen.blit(dim, modal.topleft)
+
+        panel = self.preset_help_panel_rect
+        pygame.draw.rect(screen, C("popup"), panel, border_radius=14)
+        pygame.draw.rect(screen, C("accent"), panel, 2, border_radius=14)
+        preset = self._current_preset()
+        self._text(screen, f"{preset['name']}の見方（上級向け）", 22,
+                   topleft=(panel.x + 24, panel.y + 18), color=C("accent_bright"))
+        self._text(screen, "数値の意味と、見る場所", 13,
+                   topleft=(panel.x + 24, panel.y + 46), color=C("muted"))
+        self._draw_button(screen, self.preset_help_x_rect, "×", size=17)
+
+        font = self.fonts[14]
+        y = panel.y + 74
+        for paragraph in preset["help"]:
+            for line in self._wrap_help("・" + paragraph, font, panel.width - 48):
+                self._text(screen, line, 14, topleft=(panel.x + 24, y), color=C("text"))
+                y += 20
+            y += 5
+        self._draw_button(screen, self.preset_help_close_rect, "閉じる", size=15, primary=True)
 
     def _draw_vertical_tab(self, screen, tab_id):
         defaults = default_advanced_settings()
@@ -855,6 +1147,8 @@ class AdvancedSettingsModal:
             pygame.draw.rect(screen, C("surface") if enabled else C("disabled_fill"), row, border_radius=10)
             edge = C("accent") if (enabled and changed) else (C("surface_edge") if enabled else C("disabled_edge"))
             pygame.draw.rect(screen, edge, row, 1, border_radius=10)
+            if enabled and key in self._preset_changed_keys:
+                pygame.draw.rect(screen, C("temp"), (row.x + 4, row.y + 10, 4, row.height - 20), border_radius=2)
 
             title = f"{spec['label']}  (既定: {format_value(key, defaults[key])})"
             self._text(screen, title, 17, topleft=(row.x + 18, row.y + 11),
@@ -897,6 +1191,8 @@ class AdvancedSettingsModal:
                 changed = not _values_equal(key, self.s[key], defaults[key])
                 pygame.draw.rect(screen, C("surface"), card, border_radius=10)
                 pygame.draw.rect(screen, C("accent") if changed else C("surface_edge"), card, 1, border_radius=10)
+                if key in self._preset_changed_keys:
+                    pygame.draw.rect(screen, C("temp"), (card.x + 4, card.y + 10, 4, card.height - 20), border_radius=2)
                 self._text(screen, spec["label"], 15, topleft=(card.x + 14, card.y + 8), color=C("text"))
                 lo_txt = format_value(key, spec["lo"])
                 hi_txt = format_value(key, spec["hi"])
@@ -925,6 +1221,8 @@ class AdvancedSettingsModal:
             pygame.draw.rect(screen, C("surface") if enabled else C("disabled_fill"), card, border_radius=9)
             edge = C("accent") if (enabled and changed) else (C("surface_edge") if enabled else C("disabled_edge"))
             pygame.draw.rect(screen, edge, card, 1, border_radius=9)
+            if enabled and key in self._preset_changed_keys:
+                pygame.draw.rect(screen, C("temp"), (card.x + 4, card.y + 8, 4, card.height - 16), border_radius=2)
 
             self._text(screen, spec["label"], 14, topleft=(card.x + 12, card.y + 6),
                        color=C("text") if enabled else C("disabled_text"))

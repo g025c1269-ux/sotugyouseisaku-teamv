@@ -784,12 +784,24 @@ def migrate_world(world):
     for org in getattr(world, "organisms", []):
         if "immunity" not in org.genes:
             org.genes["immunity"] = 0.5
+        # 旧・遺伝子版の herding が残っていれば除去 (全体パラメータ HERDING_RATE に移行)
+        org.genes.pop("herding", None)
         if not hasattr(org, "infected"):
             org.infected = False
         if not hasattr(org, "illness_steps"):
             org.illness_steps = 0
         if not hasattr(org, "_hunt_cooldown"):
             org._hunt_cooldown = 0
+        # 旧NN (入力8) の重みを、新しい入力数に合わせて0でパディングする
+        brain = getattr(org, "brain", None)
+        w1 = getattr(brain, "w1", None) if brain is not None else None
+        if w1 is not None and getattr(w1, "ndim", 0) == 2:
+            if w1.shape[0] < NeuralNetwork.N_IN:
+                padded = np.zeros((NeuralNetwork.N_IN, w1.shape[1]), dtype=w1.dtype)
+                padded[:w1.shape[0]] = w1
+                brain.w1 = padded
+            elif w1.shape[0] > NeuralNetwork.N_IN:
+                brain.w1 = w1[:NeuralNetwork.N_IN]
     if not hasattr(world, "disease_deaths"):
         world.disease_deaths = {"herbivore": 0, "carnivore": 0}
     if not hasattr(world, "_disease_prev"):
@@ -814,12 +826,16 @@ def migrate_world(world):
         world._hunt_prev = (0, 0)
     if not hasattr(world, "_infected_prefix"):
         world._infected_prefix = None
+    # 旧・遺伝子版の履歴キーは削除する
+    history.pop("herb_herding", None)
+    history.pop("carn_herding", None)
     for key in (
         "herb_immunity", "carn_immunity", "herb_disease_deaths", "carn_disease_deaths",
         "herb_deaths_starvation", "herb_deaths_predation", "herb_deaths_disease", "herb_deaths_age",
         "carn_deaths_starvation", "carn_deaths_disease", "carn_deaths_age",
         "herb_infected", "carn_infected",
         "carn_hunt_attempts", "carn_hunt_successes", "carn_hunt_success_rate",
+        "herb_same_neighbors", "carn_same_neighbors",
     ):
         if key not in history:
             history[key] = [float("nan")] * length
@@ -867,6 +883,8 @@ class World:
         self.hunt_attempts = 0        # 肉食動物の捕獲試行回数 (累計)
         self.hunt_successes = 0       # 捕獲成功回数 (累計)
         self._hunt_prev = (0, 0)      # 1世代前の累計 (差を記録する)
+        self._same_stats_cache = {}   # 同種近傍の集計キャッシュ (1ステップ内)
+        self._same_stats_step = None
 
         # 草食・肉食それぞれを別々に記録
         self.history = {
@@ -904,8 +922,23 @@ class World:
             "carn_hunt_attempts":     [],
             "carn_hunt_successes":    [],
             "carn_hunt_success_rate": [],
+            "herb_same_neighbors":    [],
+            "carn_same_neighbors":    [],
         }
         self._initialize()
+
+    # 一時キャッシュ (同種近傍の集計) は pickle に含めない。
+    # id() を含むため、保存データの比較や再現性を乱さないようにする。
+    def __getstate__(self):
+        state = self.__dict__.copy()
+        state.pop("_same_stats_cache", None)
+        state.pop("_same_stats_step", None)
+        return state
+
+    def __setstate__(self, state):
+        self.__dict__.update(state)
+        self._same_stats_cache = {}
+        self._same_stats_step = None
 
     # --------------------------------------------------
     # 座標からゾーン名を返す ("sea"/"grassland"/"desert"/"mountain"/"river")
@@ -1123,6 +1156,17 @@ class World:
         self.history["carn_hunt_success_rate"].append(successes / attempts if attempts else np.nan)
         self._hunt_prev = (self.hunt_attempts, self.hunt_successes)
 
+        # 同種近傍数の平均 (群れの測度)
+        self._build_spatial_index()
+        self._same_stats_cache = {}
+        self._same_stats_step = None
+        herb_neighbors = [self.same_species_stats(o, config.HERD_RADIUS)[1] for o in herbs]
+        carn_neighbors = [self.same_species_stats(o, config.HERD_RADIUS)[1] for o in carns]
+        self.history["herb_same_neighbors"].append(
+            np.mean(herb_neighbors) if herb_neighbors else np.nan)
+        self.history["carn_same_neighbors"].append(
+            np.mean(carn_neighbors) if carn_neighbors else np.nan)
+
     # --------------------------------------------------
     # 食物をブロック索引に追加する
     # --------------------------------------------------
@@ -1313,6 +1357,40 @@ class World:
                     best_dist = dist
                     best_org  = org
         return best_org
+
+    # --------------------------------------------------
+    # 同種の近傍個体数と最寄り個体をまとめて返す (群れ・NN入力・捕食希釈に使う)
+    # 同じステップ・同じ位置の結果はキャッシュする
+    # --------------------------------------------------
+    def same_species_stats(self, organism, radius=5):
+        cache = getattr(self, "_same_stats_cache", None)
+        if cache is None or getattr(self, "_same_stats_step", None) != self.step_count:
+            cache = {}
+            self._same_stats_cache = cache
+            self._same_stats_step = self.step_count
+        key = (id(organism), radius, organism.x, organism.y)
+        cached = cache.get(key)
+        if cached is not None:
+            return cached
+        grid = self._herb_grid if organism.org_type == "herbivore" else self._carn_grid
+        best_dist = float("inf")
+        best_org = None
+        count = 0
+        for org in self._nearby_candidates(grid, organism.x, organism.y, radius):
+            if org is organism or not org.alive:
+                continue
+            dist = abs(org.x - organism.x) + abs(org.y - organism.y)
+            if dist <= radius:
+                count += 1
+                if dist < best_dist:
+                    best_dist = dist
+                    best_org = org
+        result = (best_org, count)
+        cache[key] = result
+        return result
+
+    def count_nearby_same_species(self, organism, radius=5):
+        return self.same_species_stats(organism, radius)[1]
 
     # --------------------------------------------------
     # 食物を消費する

@@ -21,7 +21,7 @@ CARN_HERB_RATIO_LIMIT = 0.3   # 肉食/草食比がこれを超えると肉食�
 # 生涯の間にrl_update()で重みが更新され、その学習済みの重みが子に遺伝する (ラマルク型)
 # =============================================
 class NeuralNetwork:
-    N_IN, N_HIDDEN, N_OUT = 8, 8, 6
+    N_IN, N_HIDDEN, N_OUT = 11, 8, 6
 
     def __init__(self, params=None):
         if params is None:
@@ -290,7 +290,8 @@ class Organism:
         probs = self.brain.forward(self.build_nn_inputs(world))
         return self.action_from_probs(world, probs)
 
-    # NNへの入力ベクトル (8要素) を作る。world側がバッチ推論の前にまとめて呼ぶ
+    # NNへの入力ベクトル (11要素) を作る。world側がバッチ推論の前にまとめて呼ぶ
+    # 8: 最寄り同種の相対位置x / 9: y / 10: 近傍同種の密度 (いずれもherding遺伝子でスケール)
     def build_nn_inputs(self, world):
         if self.org_type == "herbivore":
             food = world.get_nearest_food(self.x, self.y, radius=4)
@@ -312,6 +313,17 @@ class Organism:
         inputs[5] = ZONE_INPUT[world.get_zone(self.x, self.y)]
         inputs[6] = config.TEMPERATURE / 40.0
         inputs[7] = min(self.age / 100.0, 1.0)
+
+        # 群れの認識 (HERDING_RATEが0なら入力しない = 従来どおり)
+        if config.HERD_ENABLED:
+            herding = float(config.HERDING_RATE)
+            if herding > 0.0:
+                stats = getattr(world, "same_species_stats", None)
+                nearest_same, same_count = stats(self, config.HERD_RADIUS) if stats else (None, 0)
+                if nearest_same is not None:
+                    inputs[8] = (nearest_same.x - self.x) / float(config.HERD_RADIUS) * herding
+                    inputs[9] = (nearest_same.y - self.y) / float(config.HERD_RADIUS) * herding
+                inputs[10] = min(same_count / float(config.HERD_DENSITY_SCALE), 1.0) * herding
         return inputs
 
     # NNの出力確率から行動を選ぶ (繁殖の制限・若年繁殖制限・密度抑制はここで個別に適用)
@@ -350,8 +362,51 @@ class Organism:
         return "idle", None
 
     # --------------------------------------------------
+    # 群れ関連の補助
+    # --------------------------------------------------
+    @staticmethod
+    def _nearby_same_count(organism, world):
+        fn = getattr(world, "count_nearby_same_species", None)
+        return int(fn(organism, config.HERD_RADIUS)) if fn is not None else 0
+
+    def _food_gain(self, world):
+        """草食が食料を1つ食べたときの回復量 (近傍の同種が多いほど競争で下がる)。"""
+        gain = config.HERBIVORE_ENERGY_FROM_FOOD
+        if config.HERD_ENABLED:
+            nearby = self._nearby_same_count(self, world)
+            reduction = min(config.HERD_COMPETITION_MAX,
+                            config.HERD_COMPETITION_COEF * nearby)
+            gain *= max(0.0, 1.0 - reduction)
+        return gain
+
+    def _maybe_herding_direction(self, world):
+        """群れ率の確率で、近くの同種へ向かう方向を返す。発動しなければNone。"""
+        if not config.HERD_ENABLED:
+            return None
+        herding = float(config.HERDING_RATE)
+        chance = herding * config.HERD_COHESION_CHANCE_SCALE
+        if chance <= 0.0 or np.random.random() >= chance:
+            return None
+        stats = getattr(world, "same_species_stats", None)
+        if stats is None:
+            return None
+        nearest, _ = stats(self, config.HERD_RADIUS)
+        if nearest is None:
+            return None
+        dist = abs(nearest.x - self.x) + abs(nearest.y - self.y)
+        dx = int(np.sign(nearest.x - self.x))
+        dy = int(np.sign(nearest.y - self.y))
+        if dist <= config.HERD_SEPARATION_RADIUS:
+            # 近すぎるので離れる。同じマスにいるときはランダムな方向へ
+            dx, dy = -dx, -dy
+            if dx == 0 and dy == 0:
+                dx, dy = NN_MOVES[np.random.randint(len(NN_MOVES))]
+        return (dx, dy)
+
+    # --------------------------------------------------
     # 捕獲判定 (基本成功率 + 速度差)。成功なら獲物を倒してエネルギーを得る。
     # 失敗したら獲物は逃げ切り、捕食者は一定ステップ再挑戦できない。
+    # 群れている獲物は捕食成功率が下がり (希釈)、群れている捕食者は競争で下がる。
     # --------------------------------------------------
     def _try_capture(self, prey, world):
         if prey is None or not prey.alive:
@@ -361,6 +416,13 @@ class Organism:
         chance = (config.CARNIVORE_CAPTURE_BASE_SUCCESS
                   + config.CARNIVORE_CAPTURE_SPEED_COEF
                   * (self.genes["speed"] - prey.genes["speed"]))
+        if config.HERD_ENABLED:
+            prey_near = self._nearby_same_count(prey, world)
+            pred_near = self._nearby_same_count(self, world)
+            chance -= min(config.HERD_DILUTION_MAX,
+                          config.HERD_DILUTION_COEF * prey_near)
+            chance -= min(config.HERD_PREDATOR_COMPETITION_MAX,
+                          config.HERD_PREDATOR_COMPETITION_COEF * pred_near)
         chance = max(config.CARNIVORE_CAPTURE_MIN_SUCCESS,
                      min(config.CARNIVORE_CAPTURE_MAX_SUCCESS, chance))
         world.hunt_attempts = getattr(world, "hunt_attempts", 0) + 1
@@ -421,7 +483,7 @@ class Organism:
                 self._move_toward(target[0], target[1], world)
                 if world.consume_food(self.x, self.y):
                     self.energy = min(
-                        self.energy + config.HERBIVORE_ENERGY_FROM_FOOD,
+                        self.energy + self._food_gain(world),
                         self.max_energy
                     )
 
@@ -436,9 +498,13 @@ class Organism:
             steps = self._movement_steps()
             blocked = 0
             cost  = self._move_energy_cost(world)
+            herd_dir = self._maybe_herding_direction(world)
             for _ in range(steps):
-                dx = np.random.randint(-1, 2)
-                dy = np.random.randint(-1, 2)
+                if herd_dir is not None:
+                    dx, dy = herd_dir
+                else:
+                    dx = np.random.randint(-1, 2)
+                    dy = np.random.randint(-1, 2)
                 if not self._step(world, dx, dy):   # 全方向が海で動けなかった場合だけblocked
                     blocked += 1
             self.energy -= cost * (steps - blocked)
@@ -446,6 +512,9 @@ class Organism:
         elif action == "move":
             # NN用の方向移動: 動いた先で、草食は食物を食べ、肉食は隣接する草食を捕食する
             dx, dy = target
+            herd_dir = self._maybe_herding_direction(world)
+            if herd_dir is not None:
+                dx, dy = herd_dir
             steps = self._movement_steps()
             blocked = 0
             cost  = self._move_energy_cost(world)
@@ -455,7 +524,7 @@ class Organism:
             self.energy -= cost * (steps - blocked)
             if self.org_type == "herbivore":
                 if world.consume_food(self.x, self.y):
-                    self.energy = min(self.energy + config.HERBIVORE_ENERGY_FROM_FOOD, self.max_energy)
+                    self.energy = min(self.energy + self._food_gain(world), self.max_energy)
                     self._ate_food = True
             else:
                 prey = world.get_nearest_herbivore(self.x, self.y, radius=1)

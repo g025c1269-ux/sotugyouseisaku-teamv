@@ -110,6 +110,24 @@ CARNIVORE_CAPTURE_MAX_SUCCESS  = 0.95   # 成功率の上限
 HUNT_COOLDOWN_STEPS            = 3      # 捕獲失敗後、次の挑戦までのステップ数
 HUNT_ESCAPE_DISTANCE           = 2      # 逃げ切り時に獲物が捕食者から離れるマス数
 
+# --- 群れ (herding) ---
+# HERDING_RATE は全体の「群れ率」(0〜1)。個体ごとの遺伝子ではなく全個体共通のパラメータ。
+# NN入力の同種位置・密度は HERDING_RATE でスケールし、
+# 群れ移動の発動確率は HERDING_RATE * HERD_COHESION_CHANCE_SCALE になる。
+# 群れには捕食されにくくなる効果 (希釈) と、同種との食料・獲物競争の両方がある。
+HERD_ENABLED = True                 # Falseで群れ機能をすべてOFF (検証用の基準条件)
+HERDING_RATE = 0.5                  # 全体の群れ率 (0〜1)
+HERD_RADIUS = 5                     # 同種を探す距離 (マス)
+HERD_SEPARATION_RADIUS = 1          # これ以内の同種がいたら離れる
+HERD_COHESION_CHANCE_SCALE = 0.25   # 群れ移動の発動確率 = HERDING_RATE * この係数
+HERD_DENSITY_SCALE = 8.0            # 近傍同種数がこの数で密度入力1.0
+HERD_DILUTION_COEF = 0.05           # 獲物の近傍同種1匹あたり捕獲成功率を下げる量
+HERD_DILUTION_MAX = 0.45            # 希釈効果の上限
+HERD_PREDATOR_COMPETITION_COEF = 0.01  # 捕食者の近傍同種1匹あたり捕獲成功率を下げる量
+HERD_PREDATOR_COMPETITION_MAX = 0.15
+HERD_COMPETITION_COEF = 0.03        # 草食の近傍同種1匹あたり食料回復量を下げる割合
+HERD_COMPETITION_MAX = 0.30
+
 # --- シミュレーション設定 ---
 MAX_STEPS_PER_GEN = 200     # 1世代あたりの最大ステップ数
 MAX_GENERATIONS   = 100

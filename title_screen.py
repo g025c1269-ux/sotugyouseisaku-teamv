@@ -53,6 +53,7 @@ class TitleScreen:
         self.buttons = []
         self.help_center, self.help_radius = (948, 52), 22      # 右上の丸い「？」ボタン (解説画面を開く)
         self.settings_rect = pygame.Rect(814, 34, 96, 36)       # 「？」の左の歯車付き「設定」ボタン
+        self.tutorial_rect = pygame.Rect(40, 40, 120, 120)      # 左上のチュートリアル入口
         self.settings_open = False
         self.res_dropdown_open = False
         # 起動時「使いかたガイド」モーダル
@@ -185,6 +186,8 @@ class TitleScreen:
             self.mouse = event.pos
             self.keyboard = False
         elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
+            if self.page == "title" and self.tutorial_rect.collidepoint(event.pos):
+                return "tutorial"
             if self._help_hit(event.pos):
                 return "help"
             if self.page == "title" and self.settings_rect.collidepoint(event.pos):
@@ -198,6 +201,8 @@ class TitleScreen:
         elif event.type == pygame.KEYDOWN:
             if self.page == "title" and (event.key == pygame.K_F1 or getattr(event, "unicode", "") in ("?", "？")):
                 return "help"
+            if self.page == "title" and event.key == pygame.K_t:
+                return "tutorial"
             if self.page == "title" and event.key == pygame.K_c:
                 theme.next_theme()
                 return None
@@ -355,6 +360,33 @@ class TitleScreen:
                     self._text(f"{res[0]} × {res[1]}", 16, midleft=(rect.x + 28, rect.centery))
                 pygame.draw.rect(self.screen, C("accent"), list_rect, 2, border_radius=8)
 
+    def _draw_tutorial_icon(self):
+        """左上のチュートリアル入口。開いた本とリーフのアイコン + ラベル。"""
+        rect = self.tutorial_rect
+        modal_open = self.settings_open or self.guide.open
+        hover = (not self.keyboard) and (not modal_open) and rect.collidepoint(self.mouse)
+        pygame.draw.rect(self.screen, C("button_hover") if hover else C("button"), rect, border_radius=16)
+        pygame.draw.rect(self.screen, C("accent") if hover else C("button_edge"), rect,
+                         2 if hover else 1, border_radius=16)
+
+        book = pygame.Rect(rect.x + 22, rect.y + 16, 76, 50)
+        pygame.draw.rect(self.screen, C("surface"), book, border_radius=7)
+        pygame.draw.rect(self.screen, C("accent_bright"), book, 1, border_radius=7)
+        pygame.draw.line(self.screen, C("surface_edge"),
+                         (book.centerx, book.y + 5), (book.centerx, book.bottom - 5), 1)
+        for i in range(3):
+            y = book.y + 11 + i * 11
+            pygame.draw.line(self.screen, C("muted"), (book.x + 8, y), (book.centerx - 6, y), 1)
+            pygame.draw.line(self.screen, C("muted"), (book.centerx + 6, y), (book.right - 8, y), 1)
+
+        leaf = pygame.Rect(rect.x + 46, rect.y + 64, 28, 16)
+        pygame.draw.ellipse(self.screen, C("logo_leaf"), leaf)
+        pygame.draw.line(self.screen, C("accent_bright"),
+                         (leaf.x + 4, leaf.centery), (leaf.right - 4, leaf.centery), 2)
+
+        label = self.fonts[14].render("チュートリアル", True, C("text"))
+        self.screen.blit(label, label.get_rect(center=(rect.centerx, rect.bottom - 15)))
+
     def draw(self):
         self.screen.fill(C("bg"))
         # Fixed decorative shapes avoid consuming the simulation's random state.
@@ -372,6 +404,7 @@ class TitleScreen:
         pygame.draw.ellipse(self.screen, C("logo_leaf"), (493, 55, 13, 24))
         pygame.draw.line(self.screen, C("text"), (500, 66), (500, 88), 1)
         if self.page == "title":
+            self._draw_tutorial_icon()
             self._text("ECOSYSTEM", 64, (500, 154))
             self._text("生態系シミュレーションゲーム", 22, (500, 216), color=C("muted"))
             self._text("命がつながり、世界が変わる。", 14, (500, 250), color=C("muted"))
@@ -419,6 +452,13 @@ def show_title_screen(show_guide=False):
                 if action == "mission":                   # ゲームモード → ステージ選択画面 → 戻ったらタイトル画面のまま
                     from stage_select import show_stage_select
                     if show_stage_select() == "quit":
+                        return "quit"
+                    menu.screen = display_manager.get_surface(SIZE)
+                    menu.mouse = display_manager.get_mouse_pos()
+                    break
+                if action == "tutorial":                  # 左上のアイコン → チュートリアル入口
+                    from tutorial import show_tutorial_screen
+                    if show_tutorial_screen() == "quit":
                         return "quit"
                     menu.screen = display_manager.get_surface(SIZE)
                     menu.mouse = display_manager.get_mouse_pos()
